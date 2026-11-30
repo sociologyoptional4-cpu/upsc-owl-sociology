@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
   },
   openGraph: {
-    images: [{ url: '/og-card.png', width: 1200, height: 630 }],
+    images: [{ url: '/og-card-v2.png', width: 1200, height: 630 }],
     type: 'website',
     locale: 'en_IN',
     siteName: 'UPSC OWL Sociology',
