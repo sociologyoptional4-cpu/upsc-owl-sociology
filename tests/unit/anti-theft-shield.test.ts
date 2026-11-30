@@ -19,6 +19,8 @@ describe('anti-theft & anti-cloning shield', () => {
     expect(isBlockedScraperUa('curl/8.4.0')).toBe(true)
     expect(isBlockedScraperUa('GPTBot/1.0')).toBe(true)
     expect(isBlockedScraperUa('PerplexityBot/1.0')).toBe(true)
+    expect(isBlockedScraperUa('serpstatbot/2.1 (advanced backlink tracking bot)')).toBe(true)
+    expect(isBlockedScraperUa('Mozilla/5.0 (compatible; AhrefsBot/7.0)')).toBe(true)
     expect(isBlockedScraperUa('')).toBe(true)
 
     expect(

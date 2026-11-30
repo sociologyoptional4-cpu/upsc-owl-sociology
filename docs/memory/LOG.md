@@ -359,3 +359,11 @@
 - Local files were replaced from GitHub, wiping uncommitted studio work; re-applied everything and committed: one-click studio (organize → enrich → images), memory pack (notes/PYQs/CA), news-first prompt, 4-colour markers, Commons photos + AI infographics, image paste drop zone, organizer clamp, gate fixes, DeepSeek thinking-off, markdown→Lexical `defaultFeatures` fix, Media same-origin URLs, hooks pass `req` (publish 500), "Sab accept" pending count, OG real size. See docs/11-blog-ai-studio.md.
 - Checks: tsc ✓ eslint ✓ (0 err) unit ✓ (205). Live proof: temp A-Level news post → organize ✓ enrich ✓ (numbers kept, no literal markers) images ✓ (Commons cover + 2 infographics); temp data deleted.
 - Not in repo (was untracked/other agent): src/data/notes/index.ts registry + unit-07/10/11 notes.
+
+## 2026-11-30 · Claude Code · CPU: crawler blocking
+- Did: block SEO crawlers (Serpstat, Semrush, Ahrefs, MJ12, DotBot, DataForSEO) in the shield; robots.txt disallows AI/SEO bots and GoogleOther, and /search /login /account.
+- Files: src/lib/security/syllabus-shield.ts, src/app/robots.ts, tests/unit/anti-theft-shield.test.ts
+- Read-first: ✗ (AGENTS.md only)
+- Checks: tsc ✓ eslint ✓ unit ✗ (4 failures, same without this change, missing env) build ✗ (not run locally)
+- Contract changes: none
+- Open issues / proposals: syllabus topic page is force-dynamic and listing pages read searchParams; cache data queries, test with a DB.
