@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import type { Metadata } from 'next'
 import { Inter, Poppins } from 'next/font/google'
+import Script from 'next/script'
 import type { ReactNode } from 'react'
 
 import { AgencyUtmPreserver } from '@/components/analytics/AgencyTracker'
@@ -21,6 +22,9 @@ import { getServerSideURL } from '@/lib/url'
 import { getNavigation } from '@/lib/data/navigation'
 import { getSyllabusTree } from '@/lib/data/syllabus'
 import '@/styles/global.css'
+
+// Public GA4 measurement ID; sent only from the live deployment.
+const GA_ID = 'G-XV98PCQFL0'
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -97,6 +101,14 @@ export default async function RootLayout({ children }: Props) {
         <MobileAppShell papers={syllabus} />
         <Analytics />
         <SpeedInsights />
+        {process.env.VERCEL_ENV === 'production' ? (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="lazyOnload" />
+            <Script id="ga4-init" strategy="lazyOnload">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}
+            </Script>
+          </>
+        ) : null}
       </body>
     </html>
   )
