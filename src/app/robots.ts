@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: '/',
       },
       { userAgent: ['SerpstatBot', 'SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot', 'DataForSeoBot'], disallow: '/' },
+      { userAgent: ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot'], allow: '/', disallow: ['/admin', '/api', '/search', '/login', '/account'] },
       { userAgent: 'GoogleOther', disallow: '/' },
       { userAgent: '*', allow: '/', disallow: ['/admin', '/api', '/search', '/login', '/account'] },
     ],

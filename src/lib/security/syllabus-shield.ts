@@ -2,7 +2,7 @@ const VERIFIED_SEARCH_BOT_RE =
   /\b(googlebot|google-inspectiontool|googleother|bingbot|bingpreview|duckduckbot|applebot|slurp)\b/i
 
 const BLOCKED_SCRAPER_UA_RE =
-  /\b(curl|wget|python-requests|python-urllib|httpx|aiohttp|scrapy|headlesschrome|headless|phantomjs|puppeteer|playwright|selenium|go-http-client|libwww-perl|apache-httpclient|node-fetch|undici|axios|httrack|sitesucker|webcopier|webcopy|cyotek|teleport|offline\s+explorer|archivebox|firecrawl|apify|colly|mechanize|gptbot|ccbot|bytespider|claudebot|amazonbot|anthropic-ai|perplexitybot|oai-searchbot|meta-externalagent|cohere-ai|ia_archiver|wayback|omgili|diffbot|petalbot|serpstatbot|semrushbot|ahrefsbot|mj12bot|dotbot|dataforseobot)\b/i
+  /\b(curl|wget|python-requests|python-urllib|httpx|aiohttp|scrapy|headlesschrome|headless|phantomjs|puppeteer|playwright|selenium|go-http-client|libwww-perl|apache-httpclient|node-fetch|undici|axios|httrack|sitesucker|webcopier|webcopy|cyotek|teleport|offline\s+explorer|archivebox|firecrawl|apify|colly|mechanize|gptbot|ccbot|bytespider|claudebot|amazonbot|anthropic-ai|meta-externalagent|cohere-ai|ia_archiver|wayback|omgili|diffbot|petalbot|serpstatbot|semrushbot|ahrefsbot|mj12bot|dotbot|dataforseobot)\b/i
 
 export const PROTECTED_CONTENT_API_PREFIXES = [
   '/api/topics',
