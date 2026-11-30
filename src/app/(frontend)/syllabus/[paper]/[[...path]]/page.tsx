@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       alternates: { canonical: unitData.unit.href },
       openGraph: {
-        images: [{ url: '/og.png', width: 1200, height: 630 }],
+        images: [{ url: '/og-card.png', width: 1200, height: 630 }],
         title: unitData.unit.title,
         description,
         url: unitData.unit.href,
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: topic.href },
     openGraph: {
-      images: [{ url: '/og.png', width: 1200, height: 630 }],
+      images: [{ url: '/og-card.png', width: 1200, height: 630 }],
       title: topic.title,
       description,
       url: topic.href,
