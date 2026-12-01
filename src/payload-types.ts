@@ -76,6 +76,8 @@ export interface Config {
     thinkers: Thinker;
     media: Media;
     users: User;
+    subscriptions: Subscription;
+    members: Member;
     sources: Source;
     'pipeline-runs': PipelineRun;
     digests: Digest;
@@ -83,6 +85,7 @@ export interface Config {
     posts: Post;
     'blog-categories': BlogCategory;
     'blog-tags': BlogTag;
+    'blog-series': BlogSery;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -100,6 +103,8 @@ export interface Config {
     thinkers: ThinkersSelect<false> | ThinkersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
     sources: SourcesSelect<false> | SourcesSelect<true>;
     'pipeline-runs': PipelineRunsSelect<false> | PipelineRunsSelect<true>;
     digests: DigestsSelect<false> | DigestsSelect<true>;
@@ -107,6 +112,7 @@ export interface Config {
     posts: PostsSelect<false> | PostsSelect<true>;
     'blog-categories': BlogCategoriesSelect<false> | BlogCategoriesSelect<true>;
     'blog-tags': BlogTagsSelect<false> | BlogTagsSelect<true>;
+    'blog-series': BlogSeriesSelect<false> | BlogSeriesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -578,6 +584,7 @@ export interface Paper {
  */
 export interface Media {
   id: number;
+  _objectKey?: string | null;
   /**
    * Khaali chhodo to file ke naam se bharega. SEO ke liye behtar likho.
    */
@@ -711,6 +718,46 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions".
+ */
+export interface Subscription {
+  id: number;
+  email: string;
+  phone?: string | null;
+  name?: string | null;
+  accessCode: string;
+  status: 'active' | 'pending' | 'expired' | 'revoked';
+  planCode: string;
+  amountInr: number;
+  originalPriceInr?: number | null;
+  currency?: string | null;
+  paymentMethod?: ('razorpay_checkout' | 'razorpay_qr' | 'manual_admin') | null;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
+  razorpayQrId?: string | null;
+  startsAt: string;
+  expiresAt: string;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members".
+ */
+export interface Member {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  passwordHash: string;
+  status: 'active' | 'suspended';
+  lastLoginAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -880,7 +927,35 @@ export interface Post {
    * /blog ke hero mein dikhega.
    */
   featured?: boolean | null;
+  /**
+   * Lagatar padhne wali series (prev/next banenge).
+   */
+  series?: (number | null) | BlogSery;
+  /**
+   * Series mein kaunsa part (1, 2, 3...).
+   */
+  seriesOrder?: number | null;
   readingTime?: number | null;
+  /**
+   * Sidebar ke "AI se quiz banao" se bharo ya khud likho. Reader post ke ant mein solve karega.
+   */
+  quiz?:
+    | {
+        question: string;
+        options?:
+          | {
+              text: string;
+              id?: string | null;
+            }[]
+          | null;
+        /**
+         * 0 = pehla option, 3 = chautha
+         */
+        answerIndex: number;
+        explanation: string;
+        id?: string | null;
+      }[]
+    | null;
   faq?:
     | {
         question: string;
@@ -933,6 +1008,22 @@ export interface BlogCategory {
  * via the `definition` "blog-tags".
  */
 export interface BlogTag {
+  id: number;
+  title: string;
+  /**
+   * Khali chhodo to "title" se apne aap banega.
+   */
+  slug?: string | null;
+  description?: string | null;
+  color?: ('lavender' | 'yellow' | 'mint' | 'pink') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blog-series".
+ */
+export interface BlogSery {
   id: number;
   title: string;
   /**
@@ -1097,6 +1188,14 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null)
     | ({
+        relationTo: 'subscriptions';
+        value: number | Subscription;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null)
+    | ({
         relationTo: 'sources';
         value: number | Source;
       } | null)
@@ -1123,6 +1222,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'blog-tags';
         value: number | BlogTag;
+      } | null)
+    | ({
+        relationTo: 'blog-series';
+        value: number | BlogSery;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1518,6 +1621,7 @@ export interface ThinkersSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  _objectKey?: T;
   alt?: T;
   license?: T;
   credit?: T;
@@ -1589,6 +1693,44 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions_select".
+ */
+export interface SubscriptionsSelect<T extends boolean = true> {
+  email?: T;
+  phone?: T;
+  name?: T;
+  accessCode?: T;
+  status?: T;
+  planCode?: T;
+  amountInr?: T;
+  originalPriceInr?: T;
+  currency?: T;
+  paymentMethod?: T;
+  razorpayOrderId?: T;
+  razorpayPaymentId?: T;
+  razorpayQrId?: T;
+  startsAt?: T;
+  expiresAt?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  phone?: T;
+  passwordHash?: T;
+  status?: T;
+  lastLoginAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1722,7 +1864,23 @@ export interface PostsSelect<T extends boolean = true> {
   author?: T;
   publishedAt?: T;
   featured?: T;
+  series?: T;
+  seriesOrder?: T;
   readingTime?: T;
+  quiz?:
+    | T
+    | {
+        question?: T;
+        options?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        answerIndex?: T;
+        explanation?: T;
+        id?: T;
+      };
   faq?:
     | T
     | {
@@ -1765,6 +1923,18 @@ export interface BlogCategoriesSelect<T extends boolean = true> {
  * via the `definition` "blog-tags_select".
  */
 export interface BlogTagsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  description?: T;
+  color?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blog-series_select".
+ */
+export interface BlogSeriesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   description?: T;

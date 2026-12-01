@@ -1,17 +1,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getSyllabusTree, getTopicDetail, getTopicStaticParams, getUnitPageData } from '@/lib/data/syllabus'
+import { getProAccessStatus } from '@/lib/billing/subscriptions'
+import { getSyllabusTree, getTopicDetail, getUnitPageData } from '@/lib/data/syllabus'
 import { PaperView } from '@/components/views/PaperView'
 import { UnitView } from '@/components/views/UnitView'
 import { TopicView } from '@/components/views/TopicView'
 import { paperRouteSchema } from '@/lib/data/route-schemas'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ paper: string; path?: string[] }> }
-
-export async function generateStaticParams() {
-  return getTopicStaticParams()
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const parsed = paperRouteSchema.safeParse(await params)
@@ -20,10 +17,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (path.length === 1) {
     const unitData = await getUnitPageData(paperSlug, path[0]!)
     if (!unitData) return {}
+    const description = unitData.overview ?? 'UPSC Sociology Optional unit guide, mind map and chapter notes.'
     return {
       title: unitData.unit.title,
-      description: unitData.overview ?? 'UPSC Sociology Optional unit guide, mind map and chapter notes.',
+      description,
       alternates: { canonical: unitData.unit.href },
+      openGraph: {
+        images: [{ url: '/og-card-v2.png', width: 1200, height: 630 }],
+        title: unitData.unit.title,
+        description,
+        url: unitData.unit.href,
+        type: 'article',
+        ...(unitData.createdAt ? { publishedTime: unitData.createdAt } : {}),
+        ...(unitData.updatedAt ? { modifiedTime: unitData.updatedAt } : {}),
+      },
     }
   }
   const tree = await getSyllabusTree()
@@ -34,7 +41,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const unit = paper.units.find((item) => item.slug === path[0])
   const topic = unit?.topics.find((item) => item.slug === path[1])
-  return topic ? { title: topic.title, description: topic.summary ?? 'UPSC Sociology Optional syllabus and study notes.', alternates: { canonical: topic.href } } : {}
+  if (!topic) return {}
+  const description = topic.summary ?? 'UPSC Sociology Optional syllabus and study notes.'
+  return {
+    title: topic.title,
+    description,
+    alternates: { canonical: topic.href },
+    openGraph: {
+      images: [{ url: '/og-card-v2.png', width: 1200, height: 630 }],
+      title: topic.title,
+      description,
+      url: topic.href,
+      type: 'article',
+    },
+  }
 }
 
 export default async function PaperRoute({ params }: Props) {
@@ -53,7 +73,15 @@ export default async function PaperRoute({ params }: Props) {
     if (!unitData) notFound()
     return <UnitView data={unitData} />
   }
-  const topic = await getTopicDetail(paperSlug, path[0]!, path[1]!)
+  const tree = await getSyllabusTree()
+  const unit = tree.find((item) => item.slug === paperSlug)?.units.find((item) => item.slug === path[0])
+  if (!unit?.isLocked) {
+    const topic = await getTopicDetail(paperSlug, path[0]!, path[1]!)
+    if (!topic) notFound()
+    return <TopicView data={topic} />
+  }
+  const access = await getProAccessStatus()
+  const topic = await getTopicDetail(paperSlug, path[0]!, path[1]!, !access.unlocked)
   if (!topic) notFound()
-  return <TopicView data={topic} />
+  return <TopicView data={topic} isPaywalled={!access.unlocked} />
 }

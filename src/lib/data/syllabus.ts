@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { Media, Paper, Topic, Unit } from '@/payload-types'
 import { extractToc } from '@/lib/blog/text'
 import { getPayloadClient } from '@/lib/queries'
+import { isChapterLocked } from '@/lib/billing/plans'
 import {
   mindMapDataSchema,
   pyqAnswerItemSchema,
@@ -23,8 +24,19 @@ import { urls } from './urls'
 import { compareOrder } from './syllabus-order'
 import { getTopicPosts } from './blog'
 
+export const LIGHT_POPULATE = {
+  topics: { title: true, slug: true, unit: true },
+  units: { title: true, slug: true, paper: true, number: true },
+  papers: { code: true, title: true, slug: true },
+  thinkers: { name: true, slug: true },
+} as const
+
 type UnitWithPaper = Unit & { paper: number | Paper }
 const isDoc = <T extends { id: number }>(value: number | T | null | undefined): value is T => typeof value === 'object' && value !== null
+const refId = (value: number | { id: number } | null | undefined): number | null => (typeof value === 'number' ? value : value?.id ?? null)
+
+const TREE_TTL_MS = 60_000
+let cachedTree: { data: SyllabusPaper[]; expiresAt: number } | null = null
 
 function countByTopicId(docs: { topics?: (number | { id: number })[] | null }[]): Map<number, number> {
   const counts = new Map<number, number>()
@@ -95,32 +107,80 @@ function mapUnitInfographics(raw: Unit['infographics']): UnitInfographic[] {
 }
 
 export const getSyllabusTree = cache(async (): Promise<SyllabusPaper[]> => {
+  const now = Date.now()
+  if (cachedTree && cachedTree.expiresAt > now) {
+    return cachedTree.data
+  }
+
   const payload = await getPayloadClient()
-  const [papers, units, topics, affairs, pyqs] = await Promise.all([
-    payload.find({ collection: 'papers', limit: 100, depth: 0, sort: 'code', overrideAccess: false, draft: false }),
-    payload.find({ collection: 'units', limit: 500, depth: 1, sort: 'order', overrideAccess: false, draft: false }),
-    payload.find({ collection: 'topics', where: { _status: { equals: 'published' } }, limit: 1000, depth: 2, sort: 'order', overrideAccess: false, draft: false }),
+  const [papers, units, topics, notedTopics, affairs, pyqs] = await Promise.all([
+    payload.find({
+      collection: 'papers',
+      limit: 100,
+      depth: 0,
+      sort: 'code',
+      select: { code: true, title: true, slug: true },
+      overrideAccess: false,
+      draft: false,
+    }),
+    payload.find({
+      collection: 'units',
+      limit: 500,
+      depth: 0,
+      sort: 'order',
+      select: { paper: true, number: true, title: true, slug: true, order: true },
+      overrideAccess: false,
+      draft: false,
+    }),
+    payload.find({
+      collection: 'topics',
+      where: { _status: { equals: 'published' } },
+      limit: 1000,
+      depth: 0,
+      sort: 'order',
+      select: { title: true, slug: true, order: true, unit: true, summary: true, summaryHinglish: true },
+      overrideAccess: false,
+      draft: false,
+    }),
+    payload.find({
+      collection: 'topics',
+      where: {
+        and: [
+          { _status: { equals: 'published' } },
+          { or: [{ notebookContent: { exists: true } }, { notebookContentHinglish: { exists: true } }] },
+        ],
+      },
+      limit: 1000,
+      depth: 0,
+      select: { slug: true },
+      overrideAccess: false,
+      draft: false,
+    }),
     payload.find({ collection: 'current-affairs', where: { _status: { equals: 'published' } }, limit: 1000, depth: 0, select: { topics: true }, overrideAccess: false, draft: false }),
     payload.find({ collection: 'pyqs', where: { _status: { equals: 'published' } }, limit: 2000, depth: 0, select: { topics: true }, overrideAccess: false, draft: false }),
   ])
   const caCounts = countByTopicId(affairs.docs)
   const pyqCounts = countByTopicId(pyqs.docs)
+  const notedIds = new Set(notedTopics.docs.map((doc) => doc.id))
 
-  return papers.docs.map((paper) => {
+  const result: SyllabusPaper[] = papers.docs.map((paper) => {
     const paperSlug = paper.slug ?? ''
-    const paperUnits = units.docs.filter((unit) => isDoc(unit.paper) && unit.paper.id === paper.id).sort(compareOrder)
+    const paperUnits = units.docs.filter((unit) => refId(unit.paper as number | { id: number } | null) === paper.id).sort(compareOrder)
     return {
       code: paper.code as PaperCode,
       title: paper.title,
       slug: paperSlug,
       href: urls.paper(paperSlug),
       units: paperUnits.map((unit) => {
-        const unitTopics = topics.docs.filter((topic) => isDoc(topic.unit) && topic.unit.id === unit.id).sort(compareOrder)
+        const paperCode = paper.code as PaperCode
+        const locked = isChapterLocked(paperCode, unit.number)
+        const unitTopics = topics.docs.filter((topic) => refId(topic.unit as number | { id: number } | null) === unit.id).sort(compareOrder)
         return {
           number: unit.number,
           title: unit.title,
           slug: unit.slug ?? '',
           href: urls.unit(paperSlug, unit.slug ?? ''),
+          isLocked: locked,
           topics: unitTopics.map((topic) => ({
             title: topic.title,
             slug: topic.slug ?? '',
@@ -129,12 +189,16 @@ export const getSyllabusTree = cache(async (): Promise<SyllabusPaper[]> => {
             summary: topic.summary ?? null,
             summaryHinglish: topic.summaryHinglish ?? null,
             pyqCount: pyqCounts.get(topic.id) ?? 0,
-            hasNotes: Boolean(topic.notebookContent || topic.notebookContentHinglish) || (topic.layout?.length ?? 0) > 0,
+            hasNotes: notedIds.has(topic.id),
+            isLocked: locked,
           })),
         }
       }),
     }
   })
+
+  cachedTree = { data: result, expiresAt: now + TREE_TTL_MS }
+  return result
 })
 
 export const getUnitPageData = cache(async (paperSlug: string, unitSlug: string): Promise<UnitPageData | null> => {
@@ -144,7 +208,7 @@ export const getUnitPageData = cache(async (paperSlug: string, unitSlug: string)
   if (!paper || !unit) return null
 
   const payload = await getPayloadClient()
-  const found = await payload.find({ collection: 'units', where: { slug: { equals: unitSlug } }, limit: 20, depth: 1, overrideAccess: false })
+  const found = await payload.find({ collection: 'units', where: { slug: { equals: unitSlug } }, limit: 20, depth: 1, populate: LIGHT_POPULATE, overrideAccess: false })
   const unitDoc = found.docs.find((doc) => isDoc(doc.paper) && doc.paper.slug === paperSlug)
   const studySequence: UnitStudyStep[] = (unitDoc?.studySequence ?? []).map((item) => ({
     step: item.step,
@@ -163,10 +227,12 @@ export const getUnitPageData = cache(async (paperSlug: string, unitSlug: string)
     mindMapHinglish: parseMindMap(unitDoc?.mindMapHinglish),
     infographics: mapUnitInfographics(unitDoc?.infographics),
     totalPyqs,
+    createdAt: unitDoc?.createdAt ?? null,
+    updatedAt: unitDoc?.updatedAt ?? null,
   }
 })
 
-export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, topicSlug: string): Promise<TopicDetail | null> => {
+export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, topicSlug: string, stripLockedContent = false): Promise<TopicDetail | null> => {
   const payload = await getPayloadClient()
   const isPreview = (await draftMode()).isEnabled
   const found = await payload.find({
@@ -174,17 +240,23 @@ export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, 
     where: { and: [{ slug: { equals: topicSlug } }, ...(!isPreview ? [{ _status: { equals: 'published' } }] : [])] },
     limit: 1,
     depth: 3,
+    populate: LIGHT_POPULATE,
     draft: isPreview,
     overrideAccess: isPreview,
   })
   const topic = found.docs[0]
   if (!topic || !isDoc(topic.unit) || !isDoc(topic.unit.paper) || topic.unit.slug !== unitSlug || topic.unit.paper.slug !== paperSlug) return null
 
+  const paper = topic.unit.paper.code as PaperCode
+  const unitNumber = topic.unit.number
+  const isLocked = isChapterLocked(paper, unitNumber)
+  const shouldStrip = stripLockedContent && isLocked
+
   const [affairs, posts, resolvedBlocks, resolvedBlocksHinglish, tree] = await Promise.all([
-    payload.find({ collection: 'current-affairs', where: { and: [{ topics: { contains: topic.id } }, { _status: { equals: 'published' } }] }, limit: 6, sort: '-date', depth: 3, draft: false, overrideAccess: false }),
+    payload.find({ collection: 'current-affairs', where: { and: [{ topics: { contains: topic.id } }, { _status: { equals: 'published' } }] }, limit: 6, sort: '-date', depth: 3, populate: LIGHT_POPULATE, draft: false, overrideAccess: false }),
     getTopicPosts(topic.id, 4),
-    topic.notebookContent ? resolveNotebookBlocks(topic.notebookContent) : Promise.resolve(undefined),
-    topic.notebookContentHinglish ? resolveNotebookBlocks(topic.notebookContentHinglish) : Promise.resolve(undefined),
+    !shouldStrip && topic.notebookContent ? resolveNotebookBlocks(topic.notebookContent) : Promise.resolve(undefined),
+    !shouldStrip && topic.notebookContentHinglish ? resolveNotebookBlocks(topic.notebookContentHinglish) : Promise.resolve(undefined),
     getSyllabusTree(),
   ])
 
@@ -193,7 +265,10 @@ export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, 
   const prevTopic = idx > 0 ? { title: unitTopics[idx - 1]!.title, href: unitTopics[idx - 1]!.href } : null
   const nextTopic = idx >= 0 && idx < unitTopics.length - 1 ? { title: unitTopics[idx + 1]!.title, href: unitTopics[idx + 1]!.href } : null
 
-  const paper = topic.unit.paper.code as PaperCode
+  const pyqsEn = parsePyqAnswers(topic.pyqAnswers)
+  const pyqsHi = parsePyqAnswers(topic.pyqAnswersHinglish)
+  const pyqTotalCount = Math.max(pyqsEn.length, pyqsHi.length)
+
   const topicChip: TopicChip = { title: topic.title, slug: topic.slug ?? '', href: urls.topic(paperSlug, unitSlug, topic.slug ?? ''), paper }
   const crumbs = [{ label: 'Syllabus', href: '/syllabus' }, { label: topic.unit.paper.title, href: urls.paper(paperSlug) }, { label: topic.unit.title, href: urls.unit(paperSlug, unitSlug) }, { label: topic.title, href: topicChip.href }]
 
@@ -201,28 +276,33 @@ export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, 
     title: topic.title,
     slug: topic.slug ?? '',
     href: topicChip.href,
+    unitNumber,
+    isLocked,
+    pyqTotalCount,
     summary: topic.summary ?? null,
     summaryHinglish: topic.summaryHinglish ?? null,
     paper,
     breadcrumbs: crumbs,
-    layout: topic.layout ?? [],
+    layout: shouldStrip ? [] : (topic.layout ?? []),
     thinkers: relationDocs(topic.thinkers).map(mapThinkerChip).filter((item): item is NonNullable<typeof item> => item !== null),
     relatedTopics: relationDocs(topic.relatedTopics).map((item) => mapTopicChip(item as Topic & { unit: UnitWithPaper })).filter((item): item is TopicChip => item !== null),
     latestCA: affairs.docs.map(mapCACard),
     caCount: affairs.totalDocs,
     posts,
-    notebookContent: topic.notebookContent ?? undefined,
-    notebookContentHinglish: topic.notebookContentHinglish ?? undefined,
+    notebookContent: shouldStrip ? undefined : (topic.notebookContent ?? undefined),
+    notebookContentHinglish: shouldStrip ? undefined : (topic.notebookContentHinglish ?? undefined),
     resolvedBlocks,
     resolvedBlocksHinglish,
     toc: topic.notebookContent ? extractToc(topic.notebookContent) : [],
     tocHinglish: topic.notebookContentHinglish ? extractToc(topic.notebookContentHinglish) : [],
-    mindMap: parseMindMap(topic.mindMap),
-    mindMapHinglish: parseMindMap(topic.mindMapHinglish),
-    pyqAnswers: parsePyqAnswers(topic.pyqAnswers),
-    pyqAnswersHinglish: parsePyqAnswers(topic.pyqAnswersHinglish),
+    mindMap: shouldStrip ? null : parseMindMap(topic.mindMap),
+    mindMapHinglish: shouldStrip ? null : parseMindMap(topic.mindMapHinglish),
+    pyqAnswers: shouldStrip ? [] : pyqsEn,
+    pyqAnswersHinglish: shouldStrip ? [] : pyqsHi,
     prevTopic,
     nextTopic,
+    createdAt: topic.createdAt ?? null,
+    updatedAt: topic.updatedAt ?? null,
   }
 })
 
@@ -230,6 +310,6 @@ export const getTopicStaticParams = cache(async (): Promise<{ paper: string; pat
   const tree = await getSyllabusTree()
   return tree.flatMap((paper) => [
     ...paper.units.map((unit) => ({ paper: paper.slug, path: [unit.slug] })),
-    ...paper.units.flatMap((unit) => unit.topics.map((topic) => ({ paper: paper.slug, path: [unit.slug, topic.slug] }))),
+    ...paper.units.filter((unit) => !unit.isLocked).flatMap((unit) => unit.topics.map((topic) => ({ paper: paper.slug, path: [unit.slug, topic.slug] }))),
   ])
 })

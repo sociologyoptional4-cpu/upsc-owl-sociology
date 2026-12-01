@@ -16,6 +16,13 @@ describe('resolveNav', () => {
     ])
   })
 
+  it('shows Full Notes for /syllabus and omits Unit 1 Infographics from header nav', () => {
+    const unit1 = DEFAULT_NAV.find((i) => i.href === '/syllabus/paper-1/sociology-the-discipline')
+    const syllabus = DEFAULT_NAV.find((i) => i.href === '/syllabus')
+    expect(unit1).toBeUndefined()
+    expect(syllabus?.label).toBe('Full Notes')
+  })
+
   it('does not duplicate /blog', () => {
     const items = [{ label: 'Blog', href: '/blog' }]
     expect(resolveNav(items)).toEqual(items)

@@ -200,7 +200,7 @@
 
 ## 2026-11-21 17:53 · Codex (GPT-6) · Task 16-lite production deploy
 - Did: Added startup env validation, production migrations, Supabase S3 media, basic security headers, seed guard, deploy/runbook, `dry_run` workflow input, and a safe skip until the production bot key exists. Production is live at https://upsc-owl-sociology.vercel.app; migrations applied; `/`, `/current-affairs`, and `/admin` returned 200. Added all available pipeline Actions secrets except `AI_BOT_API_KEY`.
-- Files: `src/lib/env.ts`, `src/payload.config.ts`, `src/migrations/**`, `src/collections/Media.ts`, `src/seed/index.ts`, `next.config.ts`, `package.json`, `.env.example`, `.github/workflows/daily-ca.yml`, `vercel.json`, `docs/ops/runbook.md`, `docs/tasks/MASTER-PLAN.md`, `docs/memory/STATE.md`.
+- Files: `src/lib/env.ts`, `src/collections/Media.ts`, `src/migrations/**`, `src/collections/Media.ts`, `src/seed/index.ts`, `next.config.ts`, `package.json`, `.env.example`, `.github/workflows/daily-ca.yml`, `vercel.json`, `docs/ops/runbook.md`, `docs/tasks/MASTER-PLAN.md`, `docs/memory/STATE.md`.
 - Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory, Task 16-lite / U2)
 - Checks: tsc ✓ eslint ✓ (0 errors, 7 warnings) unit ✓ (71/71) build ✓; production migrations ✓; HTTP smoke ✓.
 - Contract changes: env requires database URL and Payload secret; Vercel requires Supabase root CA and complete S3 env; pipeline dispatch now accepts `dry_run`.
@@ -294,3 +294,76 @@
 - Checks: tsc ✓ eslint ✓ (0 errors) unit ✓ (170+ tests) build ✓ (before last small edits; rerun before push). Real-model proof on local keys: quiz 3/3 parsed with correct flags; CA 3/3 drafts (pending, slug, hash, embedding, blocks, SEO, ~$0.006 each). Browser check of `/admin/write` ✗ (no local login available to me).
 - Contract changes: `quizzes.items.caId` optional; `pipeline-runs.kind` + `smart-paste`; `current-affairs.seo{title,description}`; `posts.attachments[{file,label}]`; `BlogPostDetail.attachments`, `CAArticle.seo`; Media accepts PDF; `pipeline/llm` config param types narrowed (no behaviour change).
 - Open issues / proposals: B2 hardening (FAQ idempotent apply, session preview, staff-only AI fields, shared rate limit) not done; production deploy runs 2 new migrations (additive); do not run prompts B1/B2/B4 (done).
+
+## 2026-11-22 09:45 · Claude (Opus 5.5) · Blog improvements (checklist, templates, quiz, series, glossary, search)
+- Did: publish checklist panel; 4 post templates (desk card + import source); end-of-post quiz (field, AI generate endpoint, public component); blog series (collection, nav box, series page, sitemap); `/glossary` A-Z from key-term blocks; `/search` across posts/notes/CA/thinkers/glossary + header icon + SearchAction JSON-LD.
+- Files: `src/lib/blog/{checklist,postQuiz}.ts`, `src/lib/blog/import/{templates,run}.ts`, `src/endpoints/{importer,smart}.ts`, `src/components/admin/blog/PublishChecklist.tsx`, `src/components/admin/write/*`, `src/components/blog/{PostQuiz,SeriesBox}.tsx` + `blog.css`, `src/components/views/{BlogPostView,BlogHubView,GlossaryView,SearchView}.tsx`, `src/components/layout/{Header,Footer}.tsx`, `src/lib/data/{blog,blog-types,glossary,glossary-build,search,search-query}.ts`, `src/collections/{Posts,BlogTaxonomies}.ts`, `src/payload.config.ts`, `src/app/(frontend)/{glossary,search,blog/series/[slug]}/page.tsx`, `src/app/sitemap.ts`, `src/lib/seo/jsonld.ts`, prompt `smart-post-quiz.v1.md`, migration `blog_extras`, tests `blog-checklist`, `blog-extras`, `blog-import` (+template case).
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-11, memory)
+- Checks: see commit message / final reply (tsc, eslint, unit, build run before commit).
+- Contract changes: `posts.quiz[]`, `posts.series`, `posts.seriesOrder`, new collection `blog-series`; `BlogPostDetail.quiz`, `.series`; `BlogListData.kind` + `'series'`; import JSON source `template`; new endpoint `POST /api/blog/quiz`.
+- Open issues / proposals: AI quiz not yet proven against real models (same client as smart paste, which was proven); no browser check of the editor sidebar (no local login).
+
+## 2026-11-22 11:27 IST · Codex · Production media schema
+- Did: Confirmed production deployment `47caebd` Ready. Traced the media API/admin 500 to the S3 plugin selecting a missing `media._objectkey` column. Added the nullable column, kept local and S3-enabled schema fields aligned, and preserved upload keys on rollback.
+- Files: `src/collections/Media.ts`, `src/migrations/**`, `docs/memory/LOG.md`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory, deployment runbook)
+- Checks: Postgres-compatible DDL apply/reapply and existing-row/rollback preservation ✓.
+- Contract changes: Additive nullable column for Payload S3 object keys.
+- Open issues: Verify media on the deployment after migration. Local-only CMS content still needs a reviewed export.
+
+## 2026-11-22 12:26 IST · Codex (GPT-5.6) · Production repo-content import
+- Did: Added an admin-only, idempotent production endpoint to create/link repo-owned thinker portraits and import completed bilingual Paper 1 Unit 1 notes, infographics and PYQ-topic mappings.
+- Files: `src/endpoints/repoContentImport.ts`, `src/endpoints/index.ts`, `docs/memory/**`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory)
+- Checks: tsc ✓; eslint ✓ (one pre-existing unused-import warning in `src/endpoints/index.ts`); unit/build pending deployment.
+- Contract changes: `POST /api/admin/import-repo-content`, admin session only; temporary operational endpoint.
+- Open issues / proposals: Deploy and invoke once on Production, verify counts/pages, then remove endpoint in a follow-up deployment.
+
+## 2026-11-22 12:48 IST · Codex (GPT-5.6) · Production importer follow-up
+- Did: Regenerated the Payload admin import map so the temporary repo-content importer custom view resolves in production instead of rendering a blank screen.
+- Files: `src/app/(payload)/admin/importMap.js`, `docs/memory/{STATE,LOG}.md`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory)
+- Checks: tsc ✓; eslint ✓ (0 errors; generated import-map ignore warning only).
+- Contract changes: none.
+- Open issues / proposals: Deploy this narrow fix, run the one-time import as an authenticated admin, verify production data, then remove the temporary endpoint/view.
+
+## 2026-11-22 · Codex · Production content importer cleanup
+- Added the missing M. N. Srinivas profile from seed data and completed the authenticated production import. Verified 8 thinkers, 7 portraits, 11 Media records, 3 bilingual Unit 1 chapters, 25 solved PYQs, and 1 corrected PYQ link.
+- Removed the temporary admin page and POST endpoint. Mac-only content still awaits a reviewed export.
+
+## 2026-11-22 16:35 · Gemini (Antigravity) · Tasks T01–T25 Full Syllabus Push & Production Sync
+- Did: Completed & committed all 25 bilingual UPSC Sociology units (`unit-01` through `unit-25`, 98 topics, 597 solved PYQs in English + Roman-script Hinglish) and all 52 WebP infographics (`public/assets/infographics/*.webp`) cleanly onto `main`. Added `src/lib/notes/static-media.ts` and wired `Media.afterRead` so repo-shipped infographics and thinker portraits resolve directly to Vercel CDN `/assets/...` paths instead of missing Supabase Storage keys. Hardened `scripts/notes/upload-unit.ts` filename matching (`overwriteExistingFiles: true`), uploaded all 25 units to Production Supabase Postgres, and updated Vercel Production `DATABASE_URL`.
+- Files: `src/data/notes/index.ts`, `src/data/notes/unit-02`..`unit-25`, `src/lib/notes/static-media.ts`, `src/collections/Media.ts`, `public/assets/infographics/*.webp`, `scripts/notes/*`, `ASSETS.md`, `docs/tasks/25-units-notes-plan.md`, `tests/unit/notebook.test.ts`, `docs/memory/{STATE,LOG}.md`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory)
+- Checks: `validate-units.ts` ✓ (25/25 units, 98/98 topics, 0 errors), `tsc --noEmit` ✓, `eslint` ✓, `test:unit` ✓ (28/28 files, 185/185 tests), `next build` ✓ (177/177 static pages).
+- Contract changes: none (`Media.afterRead` resolves repo static assets before S3 rewrite).
+- Open issues / proposals: none.
+
+## 2026-11-22 17:08 · Gemini (Antigravity) · Local CMS Content & Blog Assets Prod Sync
+- Did: Exported local Postgres CMS content and synced idempotently to Production Supabase via `scripts/notes/sync-local-cms-to-prod.ts`: 5 blog PNG assets (`public/assets/blog/*`), 6 RSS sources, 6 blog categories, 7 valid blog tags (skipped garbage tag `id:1`), 3 published pages (`about`, `guides`, `guides/answer-writing`), `site-settings` & `navigation` globals, 5 pending AI `current-affairs` drafts (skipped `[Sample]` rows), and 2 published blog posts (`hello`, `new`) + 1 autosave draft with cover/OG/embedded Lexical IDs remapped cleanly. Extended `resolveStaticMediaUrl` in `src/lib/notes/static-media.ts` for `/assets/blog/*` and logged rows in `ASSETS.md`.
+- Files: `public/assets/blog/*`, `src/lib/notes/static-media.ts`, `scripts/notes/sync-local-cms-to-prod.ts`, `ASSETS.md`, `docs/memory/{STATE,LOG}.md`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory)
+- Checks: `tsc --noEmit` ✓, `eslint` ✓, `test:unit` ✓ (28/28 files, 185/185 tests), `next build` ✓ (177/177 pages), Prod Supabase + live Vercel API checks ✓.
+- Contract changes: `resolveStaticMediaUrl` also maps the 5 synced blog filenames to `/assets/blog/*`.
+- Open issues / proposals: none.
+
+## 2026-11-22 11:30 IST · Codex · Production review recovery
+- Did: Mapped the code with Graphify. PR #1 diverged from main, including review AI and unrelated overlapping commits. Reapplied the staff preview and pending-review corrections and the SEO wording edits on a clean branch. Fixed note presence checks to recognize bilingual notebook content in the syllabus, note automation, and SEO.
+- Files: `src/app/api/preview/route.ts`, `src/collections/Posts.ts`, `src/endpoints/index.ts`, `src/lib/{notes,seo,data}/**`, `tests/unit/**`, `docs/memory/LOG.md`.
+- Read-first: ✓ (AGENTS, MASTER-PLAN, docs 01-06, memory, blog import hardening)
+- Checks: tsc ✓, ESLint ✓ with existing warnings, 191 unit tests ✓. Initial Next build passed compilation and type checking and stopped during prerender because there was no local Postgres fixture.
+- Contract changes: Draft preview requires an admin or editor session. The review queue selects pending draft versions.
+- Open issues: Authenticated production smoke and the reviewed local CMS export are pending. The media schema fix is tracked separately.
+
+## 2026-11-22 · Claude Code · Blog AI Studio re-integrated after repo replace
+- Local files were replaced from GitHub, wiping uncommitted studio work; re-applied everything and committed: one-click studio (organize → enrich → images), memory pack (notes/PYQs/CA), news-first prompt, 4-colour markers, Commons photos + AI infographics, image paste drop zone, organizer clamp, gate fixes, DeepSeek thinking-off, markdown→Lexical `defaultFeatures` fix, Media same-origin URLs, hooks pass `req` (publish 500), "Sab accept" pending count, OG real size. See docs/11-blog-ai-studio.md.
+- Checks: tsc ✓ eslint ✓ (0 err) unit ✓ (205). Live proof: temp A-Level news post → organize ✓ enrich ✓ (numbers kept, no literal markers) images ✓ (Commons cover + 2 infographics); temp data deleted.
+- Not in repo (was untracked/other agent): src/data/notes/index.ts registry + unit-07/10/11 notes.
+
+## 2026-11-30 · Claude Code · CPU: crawler blocking
+- Did: block SEO crawlers (Serpstat, Semrush, Ahrefs, MJ12, DotBot, DataForSEO) in the shield; robots.txt disallows AI/SEO bots and GoogleOther, and /search /login /account.
+- Files: src/lib/security/syllabus-shield.ts, src/app/robots.ts, tests/unit/anti-theft-shield.test.ts
+- Read-first: ✗ (AGENTS.md only)
+- Checks: tsc ✓ eslint ✓ unit ✗ (4 failures, same without this change, missing env) build ✗ (not run locally)
+- Contract changes: none
+- Open issues / proposals: syllabus topic page is force-dynamic and listing pages read searchParams; cache data queries, test with a DB.

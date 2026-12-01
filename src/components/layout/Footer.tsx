@@ -2,11 +2,28 @@ import Link from 'next/link'
 
 import { isExternalHref } from '@/lib/href'
 
-import { TELEGRAM_URL } from '../ui/links'
+import { TELEGRAM_MENTORSHIP_URL, TELEGRAM_URL } from '../ui/links'
 
 const COLUMNS = [
-  { title: 'Quick links', links: [{ label: 'Current Affairs', href: '/current-affairs' }, { label: 'Syllabus', href: '/syllabus' }, { label: 'Thinkers', href: '/thinkers' }] },
-  { title: 'Connect', links: [{ label: 'Telegram', href: TELEGRAM_URL }, { label: 'About', href: '/about' }] },
+  {
+    title: 'Quick links',
+    links: [
+      { label: 'Unit 1 Infographics', href: '/syllabus/paper-1/sociology-the-discipline' },
+      { label: 'Current Affairs', href: '/current-affairs' },
+      { label: 'Syllabus Mapped / Full Notes', href: '/syllabus' },
+      { label: 'Thinkers', href: '/thinkers' },
+      { label: 'Glossary (A-Z)', href: '/glossary' },
+      { label: 'Search', href: '/search' },
+    ],
+  },
+  {
+    title: 'Connect',
+    links: [
+      { label: 'Telegram Channel (Notes)', href: TELEGRAM_URL },
+      { label: 'Direct Contact / Mentorship', href: TELEGRAM_MENTORSHIP_URL },
+      { label: 'About', href: '/about' },
+    ],
+  },
 ]
 
 export function Footer() {
@@ -35,7 +52,7 @@ export function Footer() {
           </p>
         </div>
       </div>
-      <p className="border-t border-neutral-800 py-5 text-center text-xs text-neutral-500">© {year} UPSC OWL Sociology</p>
+      <p className="border-t border-neutral-800 pb-24 pt-5 text-center text-xs text-neutral-500 md:py-5">© {year} UPSC OWL Sociology</p>
     </footer>
   )
 }

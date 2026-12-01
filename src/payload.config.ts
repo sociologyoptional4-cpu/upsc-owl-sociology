@@ -11,18 +11,20 @@ import { PipelineRuns } from './collections/PipelineRuns'
 import { Digests } from './collections/Digests'
 import { Quizzes } from './collections/Quizzes'
 import { Posts } from './collections/Posts'
-import { BlogCategories, BlogTags } from './collections/BlogTaxonomies'
+import { BlogCategories, BlogSeries, BlogTags } from './collections/BlogTaxonomies'
 import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
 import { Papers } from './collections/Papers'
 import { Thinkers } from './collections/Thinkers'
 import { Topics } from './collections/Topics'
 import { Units } from './collections/Units'
+import { Members } from './collections/Members'
 import { Pyqs } from './collections/Pyqs'
+import { Subscriptions } from './collections/Subscriptions'
 import { Users } from './collections/Users'
 import { SiteSettings } from './globals/SiteSettings'
 import { Navigation } from './globals/Navigation'
-import { getServerSideURL } from './lib/url'
+import { getAllowedOrigins, getServerSideURL } from './lib/url'
 import { endpoints } from './endpoints'
 import { richTextEditor } from './lib/lexical/richTextEditor'
 import { env } from './lib/env'
@@ -30,9 +32,12 @@ import { blogJobs } from './lib/blog/jobs'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const allowedOrigins = getAllowedOrigins()
 
 export default buildConfig({
   serverURL: getServerSideURL(),
+  csrf: allowedOrigins,
+  cors: allowedOrigins,
   admin: {
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
@@ -52,18 +57,19 @@ export default buildConfig({
       },
     },
   },
-  collections: [Pages, CurrentAffairs, Topics, Units, Papers, Pyqs, Thinkers, Media, Users, Sources, PipelineRuns, Digests, Quizzes, Posts, BlogCategories, BlogTags],
+  collections: [Pages, CurrentAffairs, Topics, Units, Papers, Pyqs, Thinkers, Media, Users, Subscriptions, Members, Sources, PipelineRuns, Digests, Quizzes, Posts, BlogCategories, BlogTags, BlogSeries],
   globals: [SiteSettings, Navigation],
   editor: richTextEditor(),
   secret: env.PAYLOAD_SECRET,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    push: env.NODE_ENV !== 'production',
+    push: env.NODE_ENV !== 'production' && !env.DATABASE_URL.includes('supabase.com'),
     pool: {
       connectionString: env.DATABASE_URL,
-      max: 1,
+      // Allow at least 3 connections so parallel admin queries and afterChange hooks do not self-deadlock.
+      max: 3,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 30_000,
       ssl: env.DATABASE_SSL_CA ? { ca: env.DATABASE_SSL_CA } : undefined,
     },
   }),

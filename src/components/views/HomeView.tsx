@@ -4,10 +4,11 @@ import { HomeHero } from '../home/HomeHero'
 import { HowItWorks } from '../home/HowItWorks'
 import { LatestFeed } from '../home/LatestFeed'
 import { SyllabusBento } from '../home/SyllabusBento'
+import { TelegramJoinBanner } from '../home/TelegramJoinBanner'
 import { ThinkerBanter } from '../home/ThinkerBanter'
 import { ThinkerSpotlight } from '../home/ThinkerSpotlight'
 import { CtaBlockComponent } from '@/blocks/cta/Component'
-import { TELEGRAM_URL } from '../ui/links'
+import { TELEGRAM_MENTORSHIP_URL, TELEGRAM_URL } from '../ui/links'
 import { SectionHeading } from '../ui/SectionHeading'
 
 export function HomeView({ data }: { data: HomeData }) {
@@ -15,7 +16,12 @@ export function HomeView({ data }: { data: HomeData }) {
     <>
       <HomeHero data={data} />
 
-      <section aria-labelledby="latest-heading" className="mx-auto max-w-7xl px-5 md:px-8">
+      <section aria-labelledby="syllabus-heading" className="mx-auto max-w-7xl px-5 md:px-8">
+        <SectionHeading id="syllabus-heading" kicker="Syllabus Mapped · Full Notes" title="Do papers, ek jaal" action={{ label: 'Poora syllabus & full notes', href: '/syllabus' }} />
+        <SyllabusBento papers={data.syllabus} />
+      </section>
+
+      <section aria-labelledby="latest-heading" className="mx-auto mt-[var(--space-section)] max-w-7xl px-5 md:px-8">
         <SectionHeading
           id="latest-heading"
           kicker="Latest"
@@ -25,10 +31,9 @@ export function HomeView({ data }: { data: HomeData }) {
         <LatestFeed items={data.latestCA} />
       </section>
 
-      <section aria-labelledby="syllabus-heading" className="mx-auto mt-[var(--space-section)] max-w-7xl px-5 md:px-8">
-        <SectionHeading id="syllabus-heading" kicker="Syllabus" title="Do papers, ek jaal" action={{ label: 'Poora syllabus', href: '/syllabus' }} />
-        <SyllabusBento papers={data.syllabus} />
-      </section>
+      <div className="mt-[var(--space-section)]">
+        <TelegramJoinBanner />
+      </div>
 
       {data.featuredThinker && (
         <div className="mt-[calc(var(--space-section)+6rem)]">
@@ -49,11 +54,12 @@ export function HomeView({ data }: { data: HomeData }) {
           block={{
             blockType: 'cta',
             heading: 'Roz ka issue, Telegram pe bhi.',
-            body: 'Hamara Telegram channel join karo, updates aur discussion wahan bhi milte hain.',
+            body: 'Channel pe daily updates aur discussion milte hain — aur direct contact ya mentorship ke liye seedha DM karo.',
             label: 'Telegram join karo',
             href: TELEGRAM_URL,
             style: 'telegram',
           }}
+          secondaryAction={{ label: 'Direct Contact / Mentorship', href: TELEGRAM_MENTORSHIP_URL }}
         />
       </div>
     </>

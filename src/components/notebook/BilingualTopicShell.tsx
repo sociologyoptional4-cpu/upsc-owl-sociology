@@ -1,14 +1,24 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect } from 'react'
 
+import { PaywallGate } from '../billing/PaywallGate'
+import { ContentGuard } from '../ContentGuard'
+import { recordStudyXp } from '../gamification/StudyStreakPill'
+import { QuillNotesBuddy } from '../mascots/OwlMascot'
+import { ProvenanceBadge, SyllabusDmcaFooter } from '../syllabus/SyllabusProvenance'
 import { LanguageSwitch } from './LanguageSwitch'
 import { NoteLanguageProvider, useNoteLanguage } from './NoteLanguageContext'
 
 export type BilingualTopicShellProps = {
+  isPaywalled?: boolean
   paperCode: 'P1' | 'P2'
   paperLabel: string
   title: string
+  canonicalHref: string
+  createdAt?: string | null
+  updatedAt?: string | null
   summaryEn: string | null
   summaryHi: string | null
   breadcrumbsNode: React.ReactNode
@@ -18,6 +28,8 @@ export type BilingualTopicShellProps = {
   mindMapHiNode: React.ReactNode | null
   notesEnNode: React.ReactNode
   notesHiNode: React.ReactNode | null
+  selfCheckEnNode?: React.ReactNode
+  selfCheckHiNode?: React.ReactNode | null
   pyqCount: number
   pyqsEnNode: React.ReactNode
   pyqsHiNode: React.ReactNode | null
@@ -45,10 +57,10 @@ function TopicStickyNav({ sections }: { sections: NavSection[] }) {
   return (
     <nav
       aria-label="On this page"
-      className="sticky top-16 z-30 -mx-5 mt-10 border-y border-rule bg-paper/90 px-5 backdrop-blur-md md:-mx-8 md:px-8"
+      className="sticky top-14 z-30 -mx-5 mt-8 border-y border-rule bg-paper/90 px-5 backdrop-blur-md md:top-16 md:-mx-8 md:mt-10 md:px-8"
     >
       <div className="flex items-center justify-between gap-3">
-        <ul className="flex min-w-0 flex-1 items-center gap-5 overflow-x-auto py-3 text-sm md:gap-6">
+        <ul className="no-scrollbar flex min-w-0 flex-1 items-center gap-4 overflow-x-auto py-3 text-xs sm:text-sm md:gap-6">
           {sections.map((section) => (
             <li key={section.id} className="shrink-0">
               <a href={`#${section.id}`} className="whitespace-nowrap font-semibold text-ink-soft hover:text-ink">
@@ -134,28 +146,55 @@ function TopicPager({ unitBreadcrumb, prevTopic, nextTopic, showHi }: TopicPager
   )
 }
 
-function TopicMainColumn({ props, showHi, hasMindMap }: { props: BilingualTopicShellProps; showHi: boolean; hasMindMap: boolean }) {
+function TopicMainColumn({
+  props,
+  showHi,
+  hasMindMap,
+  tocCount,
+}: {
+  props: BilingualTopicShellProps
+  showHi: boolean
+  hasMindMap: boolean
+  tocCount: number
+}) {
+  const selfCheckNode = showHi ? (props.selfCheckHiNode ?? props.selfCheckEnNode) : props.selfCheckEnNode
   return (
     <div className="min-w-0">
-      {hasMindMap ? (
-        <section id="mind-map" aria-label="Chapter Mind Map" className="mb-10 scroll-mt-32">
-          {showHi ? (props.mindMapHiNode ?? props.mindMapEnNode) : props.mindMapEnNode}
+      {props.isPaywalled ? (
+        <section id="notes" aria-label="Pro Pass Required" className="scroll-mt-32">
+          <PaywallGate
+            mode="chapter"
+            chapterTitle={props.title}
+            paperLabel={props.paperLabel}
+            tocCount={tocCount}
+            pyqCount={props.pyqCount}
+          />
         </section>
-      ) : null}
+      ) : (
+        <>
+          {hasMindMap ? (
+            <section id="mind-map" aria-label="Chapter Mind Map" className="mb-10 scroll-mt-32">
+              {showHi ? (props.mindMapHiNode ?? props.mindMapEnNode) : props.mindMapEnNode}
+            </section>
+          ) : null}
 
-      <section id="notes" aria-label="Notes" className="scroll-mt-32">
-        {showHi ? (props.notesHiNode ?? props.notesEnNode) : props.notesEnNode}
-      </section>
+          <section id="notes" aria-label="Notes" className="scroll-mt-32">
+            {showHi ? (props.notesHiNode ?? props.notesEnNode) : props.notesEnNode}
+          </section>
 
-      {props.pyqCount > 0 ? (
-        <section id="pyqs" aria-labelledby="topic-pyqs-h" className="mt-[var(--space-section)] scroll-mt-32">
-          <p className="tag-skew"><span>2013–2025 PYQ Bank</span></p>
-          <h2 id="topic-pyqs-h" className="mt-4 mb-6 text-[length:var(--text-h3)] font-extrabold">
-            Solved Previous Year Questions
-          </h2>
-          {showHi ? (props.pyqsHiNode ?? props.pyqsEnNode) : props.pyqsEnNode}
-        </section>
-      ) : null}
+          {selfCheckNode}
+
+          {props.pyqCount > 0 ? (
+            <section id="pyqs" aria-labelledby="topic-pyqs-h" className="mt-[var(--space-section)] scroll-mt-32">
+              <p className="tag-skew"><span>2013–2025 PYQ Bank</span></p>
+              <h2 id="topic-pyqs-h" className="mt-4 mb-6 text-[length:var(--text-h3)] font-extrabold">
+                Solved Previous Year Questions
+              </h2>
+              {showHi ? (props.pyqsHiNode ?? props.pyqsEnNode) : props.pyqsEnNode}
+            </section>
+          ) : null}
+        </>
+      )}
 
       <section id="current-affairs" aria-labelledby="topic-ca-h" className="mt-[var(--space-section)] scroll-mt-32">
         <h2 id="topic-ca-h" className="mb-8 text-[length:var(--text-h3)] font-extrabold">
@@ -174,6 +213,59 @@ function TopicMainColumn({ props, showHi, hasMindMap }: { props: BilingualTopicS
       ) : null}
 
       <TopicPager unitBreadcrumb={props.unitBreadcrumb} prevTopic={props.prevTopic} nextTopic={props.nextTopic} showHi={showHi} />
+      <SyllabusDmcaFooter canonicalHref={props.canonicalHref} title={props.title} />
+    </div>
+  )
+}
+
+function MobileTopicQuickJump({
+  toc,
+  unitBreadcrumb,
+  nextTopic,
+}: {
+  toc: { id: string; text: string; level: 2 | 3 }[]
+  unitBreadcrumb: { label: string; href: string } | undefined
+  nextTopic: { title: string; href: string } | null
+}) {
+  if (toc.length === 0 && !unitBreadcrumb && !nextTopic) return null
+  return (
+    <div className="mt-5 space-y-2.5 lg:hidden">
+      {unitBreadcrumb || nextTopic ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {unitBreadcrumb ? (
+            <Link
+              href={unitBreadcrumb.href}
+              className="rounded-chip border border-ink bg-pastel-lavender px-3 py-1 text-xs font-bold text-ink"
+            >
+              ↑ {unitBreadcrumb.label}
+            </Link>
+          ) : null}
+          {nextTopic ? (
+            <Link
+              href={nextTopic.href}
+              className="rounded-chip border border-ink bg-pastel-mint px-3 py-1 text-xs font-bold text-ink"
+            >
+              Next: {nextTopic.title.slice(0, 26)} →
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {toc.length > 0 ? (
+        <details className="rounded-card border-2 border-ink bg-paper-raised p-3.5 shadow-paper">
+          <summary className="cursor-pointer font-display text-xs font-extrabold text-ink">
+            📑 Chapter Contents ({toc.length} sections) — Tap to jump
+          </summary>
+          <ul className="mt-2.5 max-h-56 space-y-1.5 overflow-y-auto border-t border-rule pt-2 text-xs">
+            {toc.map((item) => (
+              <li key={item.id} className={item.level === 3 ? 'pl-3' : ''}>
+                <a href={`#${item.id}`} className="block py-0.5 text-ink-soft hover:text-saffron-deep">
+                  {item.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   )
 }
@@ -185,33 +277,44 @@ function TopicShellInner(props: BilingualTopicShellProps) {
   const hasMindMap = showHi ? props.hasMindMapHi || props.hasMindMapEn : props.hasMindMapEn
   const toc = showHi && props.tocHi.length > 0 ? props.tocHi : props.tocEn
 
+  useEffect(() => {
+    recordStudyXp('chapter_read')
+  }, [props.canonicalHref])
+
   const navSections: NavSection[] = [
-    ...(hasMindMap ? [{ id: 'mind-map', label: 'Mind Map' }] : []),
-    { id: 'notes', label: 'Notes' },
-    ...(props.pyqCount > 0 ? [{ id: 'pyqs', label: 'PYQs & Answers', badge: props.pyqCount, badgeClass: 'bg-pyq' }] : []),
+    ...(!props.isPaywalled && hasMindMap ? [{ id: 'mind-map', label: 'Mind Map' }] : []),
+    { id: 'notes', label: props.isPaywalled ? 'Unlock Notes 🔒' : 'Notes' },
+    ...(!props.isPaywalled && props.pyqCount > 0 ? [{ id: 'pyqs', label: 'PYQs & Answers', badge: props.pyqCount, badgeClass: 'bg-pyq' }] : []),
     { id: 'current-affairs', label: 'Current Affairs', badge: props.caCount, badgeClass: 'bg-red-600' },
     ...(props.blogsCount > 0 && props.blogsNode ? [{ id: 'blogs', label: 'Blogs' }] : []),
   ]
 
   return (
-    <div data-paper={props.paperCode} className="mx-auto max-w-7xl px-5 pt-10 md:px-8 md:pt-16">
-      {props.breadcrumbsNode}
-      <header className="mt-8 max-w-4xl">
-        <p className="tag-skew"><span>{props.paperLabel} · Chapter Notes</span></p>
-        <h1 className="mt-6 text-[length:var(--text-h2)] font-extrabold">{props.title}</h1>
-        {summary ? <p className="mt-4 max-w-[60ch] text-[length:var(--text-lg)] text-ink-soft">{summary}</p> : null}
-      </header>
-      <LanguageSwitch variant="banner" className="mt-6" />
-      <TopicStickyNav sections={navSections} />
+    <ContentGuard canonicalPath={props.canonicalHref}>
+      <div data-paper={props.paperCode} className="mx-auto max-w-7xl px-5 pt-10 md:px-8 md:pt-16">
+        {props.breadcrumbsNode}
+        <header className="mt-8 max-w-4xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <QuillNotesBuddy state="reading" className="h-12 w-12 shrink-0" />
+            <p className="tag-skew"><span>{props.paperLabel} · Chapter Notes</span></p>
+          </div>
+          <h1 className="mt-5 text-[length:var(--text-h2)] font-extrabold">{props.title}</h1>
+          {summary ? <p className="mt-4 max-w-[60ch] text-[length:var(--text-lg)] text-ink-soft">{summary}</p> : null}
+          <ProvenanceBadge createdAt={props.createdAt} updatedAt={props.updatedAt} canonicalHref={props.canonicalHref} />
+        </header>
+        <LanguageSwitch variant="banner" className="mt-6" />
+        <TopicStickyNav sections={navSections} />
+        <MobileTopicQuickJump toc={toc} unitBreadcrumb={props.unitBreadcrumb} nextTopic={props.nextTopic} />
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <TopicMainColumn props={props} showHi={showHi} hasMindMap={hasMindMap} />
-        <aside className="space-y-6 lg:sticky lg:top-32 lg:self-start">
-          <TopicTocCard toc={toc} />
-          {props.asideExtraNode}
-        </aside>
+        <div className="mt-8 grid gap-12 md:mt-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <TopicMainColumn props={props} showHi={showHi} hasMindMap={hasMindMap} tocCount={toc.length} />
+          <aside className="space-y-6 lg:sticky lg:top-32 lg:self-start">
+            <TopicTocCard toc={toc} />
+            {props.asideExtraNode}
+          </aside>
+        </div>
       </div>
-    </div>
+    </ContentGuard>
   )
 }
 

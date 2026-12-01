@@ -6,6 +6,12 @@ import * as migration_20261122_005300_notebook_notes_visuals from './20261122_00
 import * as migration_20261122_012115_bilingual_notes from './20261122_012115_bilingual_notes';
 import * as migration_20261122_012313_smart_paste from './20261122_012313_smart_paste';
 import * as migration_20261122_012816_blog_attachments from './20261122_012816_blog_attachments';
+import * as migration_20261122_040919_blog_extras from './20261122_040919_blog_extras';
+
+import * as migration_20261122_055900_media_object_key from './20261122_055900_media_object_key';
+import * as migration_20261126_031500_subscriptions_paywall from './20261126_031500_subscriptions_paywall';
+import * as migration_20261126_222500_members_auth from './20261126_222500_members_auth';
+import * as migration_20261127_032000_site_visits_analytics from './20261127_032000_site_visits_analytics';
 
 export const migrations = [
   {
@@ -46,6 +52,31 @@ export const migrations = [
   {
     up: migration_20261122_012816_blog_attachments.up,
     down: migration_20261122_012816_blog_attachments.down,
-    name: '20261122_012816_blog_attachments'
+    name: '20261122_012816_blog_attachments',
+  },
+  {
+    up: migration_20261122_040919_blog_extras.up,
+    down: migration_20261122_040919_blog_extras.down,
+    name: '20261122_040919_blog_extras'
+  },
+  {
+    up: migration_20261122_055900_media_object_key.up,
+    down: migration_20261122_055900_media_object_key.down,
+    name: '20261122_055900_media_object_key',
+  },
+  {
+    up: migration_20261126_031500_subscriptions_paywall.up,
+    down: migration_20261126_031500_subscriptions_paywall.down,
+    name: '20261126_031500_subscriptions_paywall',
+  },
+  {
+    up: migration_20261126_222500_members_auth.up,
+    down: migration_20261126_222500_members_auth.down,
+    name: '20261126_222500_members_auth',
+  },
+  {
+    up: migration_20261127_032000_site_visits_analytics.up,
+    down: migration_20261127_032000_site_visits_analytics.down,
+    name: '20261127_032000_site_visits_analytics',
   },
 ];
