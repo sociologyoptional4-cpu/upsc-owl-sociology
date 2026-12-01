@@ -12,7 +12,7 @@ export const ingestItemSchema = z.object({
   embedding: z.array(z.number().finite()).max(4096).optional(),
 }).strict()
 export const ingestBatchSchema = z.object({ runId: z.union([z.number().int().positive(), z.string().min(1).max(120)]), items: z.array(ingestItemSchema).max(20) }).strict()
-export const reviewActionSchema = z.object({ action: z.enum(['approve', 'reject', 'reopen']), kind: z.enum(['ca', 'topic']).default('ca'), reason: z.string().trim().max(2000).optional() }).strict().refine((value) => value.action !== 'reject' || Boolean(value.reason), 'A reason is required to reject')
+export const reviewActionSchema = z.object({ action: z.enum(['approve', 'reject', 'revise', 'reopen']), kind: z.enum(['ca', 'topic']).default('ca'), reason: z.string().trim().max(2000).optional() }).strict().refine((value) => !['reject', 'revise'].includes(value.action) || Boolean(value.reason && value.reason.length >= 5), 'A 5-character reason is required')
 export const bulkReviewSchema = z.object({
   action: z.enum(['approve']),
   items: z.array(z.object({ id: z.number().int().positive(), kind: z.enum(['ca', 'topic']).default('ca') }).strict()).min(1).max(25),

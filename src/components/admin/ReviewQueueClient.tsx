@@ -230,13 +230,13 @@ function ReviewCard({
   const [isLeaving, setIsLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const act = async (action: 'approve' | 'reject' | 'reopen') => {
+  const act = async (action: 'approve' | 'reject' | 'reopen' | 'revise') => {
     setIsBusy(true)
     setError(null)
     try {
-      const body = action === 'reject' ? { action, kind, reason: reason.trim() } : { action, kind }
+      const body = action === 'reject' || action === 'revise' ? { action, kind, reason: reason.trim() } : { action, kind }
       await callApi(`/api/admin/review/${item.id}`, { method: 'POST', body: JSON.stringify(body) })
-      const msg = action === 'approve' ? '✓ Publish ho gaya!' : action === 'reject' ? '✓ Reject ho gaya' : '✓ Wapas Pending mein bhej diya'
+      const msg = action === 'approve' ? '✓ Publish ho gaya!' : action === 'reject' ? '✓ Reject ho gaya' : action === 'revise' ? '✓ AI ne draft sudhaar diya' : '✓ Wapas Pending mein bhej diya'
       setIsLeaving(true)
       window.setTimeout(() => onDone(kind, item.id, msg), 260)
     } catch (err: unknown) {
@@ -308,6 +308,11 @@ function ReviewCard({
               <button type="button" className={styles.btnReject} disabled={isBusy || reason.trim().length < MIN_REASON} onClick={() => void act('reject')}>
                 Reject confirm
               </button>
+              {kind === 'ca' && (
+                <button type="button" className={styles.btnApprove} disabled={isBusy || reason.trim().length < MIN_REASON} onClick={() => void act('revise')}>
+                  ✦ AI se sudhaar
+                </button>
+              )}
               <button type="button" className={styles.btn} disabled={isBusy} onClick={() => setIsRejecting(false)}>Cancel</button>
             </>
           )}

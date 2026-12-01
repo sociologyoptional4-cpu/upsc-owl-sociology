@@ -8,6 +8,7 @@ import { bulkReviewSchema, ingestBatchSchema, reviewActionSchema } from '@/lib/i
 import { sourceHash } from '@/lib/ingest/hash'
 import { markdownToLexical } from '@/lib/ingest/markdownToLexical'
 import { createCurrentAffairDraft } from '@/lib/ingest/createDraft'
+import { reviseCurrentAffair } from '@/lib/smart/reviseCurrentAffair'
 import { formatDateIST } from '@/lib/data/issue'
 import { blogEndpoints } from './blog'
 import { smartEndpoints } from './smart'
@@ -58,6 +59,10 @@ async function ingest(req: PayloadRequest): Promise<Response> {
 type ReviewInput = z.infer<typeof reviewActionSchema>
 
 async function applyReviewAction(req: PayloadRequest, id: number, input: ReviewInput): Promise<{ doc?: unknown; error?: string; status?: number }> {
+  if (input.action === 'revise') {
+    if (input.kind !== 'ca') return { error: 'AI revision abhi current affairs ke liye hai.', status: 400 }
+    return { doc: await reviseCurrentAffair(req.payload, id, input.reason!) }
+  }
   if (input.kind === 'topic') {
     const existing = await req.payload.findByID({ collection: 'topics', id, overrideAccess: true, draft: true, depth: 0 })
     if (input.action === 'reopen') {
