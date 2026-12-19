@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { getPayloadClient } from '@/lib/queries'
 import { getCAStaticParams, getRecentIssues } from '@/lib/data/current-affairs'
+import { getAllPyqSitemapEntries } from '@/lib/data/pyq'
 import { getSyllabusTree } from '@/lib/data/syllabus'
 import { getThinkers } from '@/lib/data/thinkers'
 import { urls } from '@/lib/data/urls'
@@ -8,7 +9,7 @@ import { getServerSideURL } from '@/lib/url'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const payload = await getPayloadClient()
-  const [pages, ca, issues, syllabus, thinkers, posts, categories, series, unitDates, topicDates] = await Promise.all([
+  const [pages, ca, issues, syllabus, thinkers, posts, categories, series, unitDates, topicDates, pyqEntries] = await Promise.all([
     payload.find({ collection: 'pages', where: { _status: { equals: 'published' } }, limit: 1000, depth: 0, select: { path: true, updatedAt: true }, draft: false, overrideAccess: false }),
     getCAStaticParams(1000),
     getRecentIssues(1000),
@@ -19,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     payload.find({ collection: 'blog-series', limit: 200, depth: 0, select: { slug: true, updatedAt: true }, overrideAccess: false }),
     payload.find({ collection: 'units', limit: 200, depth: 0, select: { slug: true, updatedAt: true }, overrideAccess: false }),
     payload.find({ collection: 'topics', where: { _status: { equals: 'published' } }, limit: 500, depth: 0, select: { slug: true, updatedAt: true }, draft: false, overrideAccess: false }),
+    getAllPyqSitemapEntries(),
   ])
 
   const unitMod = new Map(unitDates.docs.flatMap((u) => (u.slug && u.updatedAt ? [[u.slug, u.updatedAt]] : [])))
@@ -33,6 +35,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: '/syllabus', lastModified: latestPostMod, changeFrequency: 'weekly', priority: 0.9 },
     { url: '/thinkers', changeFrequency: 'weekly', priority: 0.85 },
     { url: '/pyq', changeFrequency: 'weekly', priority: 0.9 },
+    { url: '/downloads', changeFrequency: 'weekly', priority: 0.85 },
+    { url: '/downloads/upsc-sociology-optional-syllabus-paper-1-2.pdf', changeFrequency: 'monthly', priority: 0.8 },
+    { url: '/downloads/upsc-sociology-pyq-bank-paper-1-2.pdf', changeFrequency: 'monthly', priority: 0.8 },
+    { url: '/downloads/upsc-sociology-thinkers-cheat-sheet.pdf', changeFrequency: 'monthly', priority: 0.8 },
     { url: '/glossary', changeFrequency: 'weekly', priority: 0.85 },
     { url: '/pro', changeFrequency: 'weekly', priority: 0.7 },
   ]
@@ -58,6 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
   for (const thinker of thinkers) entries.push({ url: thinker.href, changeFrequency: 'weekly', priority: 0.75 })
+  for (const q of pyqEntries) entries.push({ url: `/pyq/q/${q.slug}`, changeFrequency: 'monthly', priority: 0.65 })
 
   const base = getServerSideURL()
   return entries.map((entry) => ({ ...entry, url: new URL(entry.url, base).toString() }))

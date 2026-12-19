@@ -5,13 +5,24 @@ import OpenAI from 'openai'
 import { z } from 'zod'
 
 const isProd = process.argv.includes('--prod')
+const useCache = process.argv.includes('--use-cache')
+const countArg = process.argv.find((a) => a.startsWith('--count='))
+const targetCount = (() => {
+  if (!countArg) return 6
+  const parsed = Number(countArg.split('=')[1])
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 10 ? parsed : 3
+})()
+
 if (isProd) {
   ;(process.env as Record<string, string>).NODE_ENV = 'production'
   const prodUrl = process.env.PROD_DATABASE_URL
-  if (!prodUrl) throw new Error('PROD_DATABASE_URL missing in .env')
+  if (!prodUrl) throw new Error('PROD_DATABASE_URL missing')
   process.env.DATABASE_URL = prodUrl
+  const caEnv = process.env.DATABASE_SSL_CA
   const caPath = path.resolve(process.cwd(), 'prod-ca-2021.crt')
-  if (!process.env.DATABASE_SSL_CA && fs.existsSync(caPath)) {
+  if (caEnv && !caEnv.includes('BEGIN CERTIFICATE') && fs.existsSync(caEnv)) {
+    process.env.DATABASE_SSL_CA = fs.readFileSync(caEnv, 'utf8')
+  } else if (!caEnv && fs.existsSync(caPath)) {
     process.env.DATABASE_SSL_CA = fs.readFileSync(caPath, 'utf8')
   }
 }
@@ -90,16 +101,26 @@ async function run(): Promise<void> {
   ])
 
   const payload = await getPayload({ config })
-  const [topicsRes, thinkersRes] = await Promise.all([
+  const [topicsRes, thinkersRes, recentCaRes] = await Promise.all([
     payload.find({ collection: 'topics', limit: 500, depth: 0, draft: true, overrideAccess: true }),
     payload.find({ collection: 'thinkers', limit: 100, depth: 0, draft: true, overrideAccess: true }),
+    payload.find({
+      collection: 'current-affairs',
+      limit: 500,
+      depth: 0,
+      select: { sourceHash: true, slug: true },
+      draft: true,
+      overrideAccess: true,
+    }),
   ])
   const topics = topicsRes.docs
   const validThinkers = new Map(thinkersRes.docs.flatMap((t) => (t.slug ? [[t.slug, t.id]] : [])))
+  const existingHashes = new Set(recentCaRes.docs.map((d) => d.sourceHash).filter((h): h is string => Boolean(h)))
+  const existingSlugs = new Set(recentCaRes.docs.map((d) => d.slug).filter((s): s is string => Boolean(s)))
 
   let generated: { source: RssEntry; date: string; data: z.infer<typeof caGenSchema> }[] = []
 
-  if (fs.existsSync(CACHE_FILE)) {
+  if (useCache && fs.existsSync(CACHE_FILE)) {
     generated = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'))
     console.log(`Loaded ${generated.length} cached fresh CA items`)
   } else {
@@ -108,25 +129,29 @@ async function run(): Promise<void> {
     const seenTitle = new Set<string>()
     const picked: RssEntry[] = []
     for (const item of matched) {
+      const hash = sourceHash(`rss:${item.link}`)
+      if (existingHashes.has(hash)) continue
       const k = item.title.toLowerCase().slice(0, 48)
       if (seenTitle.has(k)) continue
       seenTitle.add(k)
       picked.push(item)
-      if (picked.length >= 6) break
+      if (picked.length >= targetCount) break
     }
     if (picked.length === 0) {
-      console.log('No matching RSS items fetched.')
+      console.log('No new deduplicated RSS items found.')
       process.exit(0)
     }
 
+    if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY missing')
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const model = process.env.WRITER_MODEL || 'gpt-4o-mini'
     const thinkerList = [...validThinkers.keys()].join(', ')
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
     for (const item of picked) {
-      const parsedDate = item.pubDate && !Number.isNaN(Date.parse(item.pubDate))
-        ? new Date(item.pubDate).toISOString().slice(0, 10)
-        : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      const rawMs = item.pubDate ? Date.parse(item.pubDate) : Number.NaN
+      const isRecent = !Number.isNaN(rawMs) && Date.now() - rawMs < 3 * 24 * 60 * 60 * 1000
+      const parsedDate = isRecent ? new Date(rawMs).toISOString().slice(0, 10) : todayIst
 
       const completion = await openai.chat.completions.create({
         model,
@@ -166,15 +191,23 @@ Return strict JSON with keys:
       generated.push({ source: item, date: parsedDate, data: parsed })
       console.log(`GEN CA [${generated.length}/${picked.length}] ${parsedDate} | ${parsed.slug}`)
     }
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(generated, null, 2), 'utf8')
+    if (useCache) {
+      fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true })
+      fs.writeFileSync(CACHE_FILE, JSON.stringify(generated, null, 2), 'utf8')
+    }
   }
 
   const CTX = { disableRevalidate: true, skipExternal: true, ingestValidated: true }
   let created = 0
   let updated = 0
+  const publishedUrls: string[] = []
 
   for (const { source, date, data } of generated) {
-    const cleanSlug = slugify(data.slug).slice(0, 100)
+    let cleanSlug = slugify(data.slug).slice(0, 96)
+    if (existingSlugs.has(cleanSlug)) {
+      cleanSlug = `${cleanSlug.slice(0, 84)}-${date.slice(5).replace('-', '')}`
+    }
+    existingSlugs.add(cleanSlug)
     const richContent = await markdownToLexical(payload, data.analysisMarkdown)
     const topicIds = topics
       .filter((t) => {
@@ -226,7 +259,26 @@ Return strict JSON with keys:
       await payload.create({ collection: 'current-affairs', data: caDocData, draft: false, overrideAccess: true, context: CTX })
       created += 1
     }
-    console.log(`[${existing.docs[0] ? 'UPDATED' : 'CREATED'}] /current-affairs/${date}/${cleanSlug}`)
+    const caUrl = `/current-affairs/${date}/${cleanSlug}`
+    publishedUrls.push(caUrl, `/current-affairs/${date}`)
+    console.log(`[${existing.docs[0] ? 'UPDATED' : 'CREATED'}] ${caUrl}`)
+  }
+
+  const indexNowKey = process.env.INDEXNOW_KEY
+  if (indexNowKey && publishedUrls.length > 0 && isProd) {
+    const origin = (process.env.SITE_URL || 'https://sociology4upsc.com').replace(/\/+$/, '')
+    const host = new URL(origin).host
+    const uniqueUrls = [...new Set(['/current-affairs', ...publishedUrls])].map((u) => new URL(u, origin).toString())
+    try {
+      const ping = await fetch('https://api.indexnow.org/indexnow', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ host, key: indexNowKey, keyLocation: `${origin}/${indexNowKey}.txt`, urlList: uniqueUrls }),
+      })
+      console.log(`[INDEXNOW] status=${ping.status} urls=${uniqueUrls.length}`)
+    } catch (err) {
+      console.warn('[INDEXNOW] ping failed:', err instanceof Error ? err.message : String(err))
+    }
   }
 
   console.log(`DONE CA (${isProd ? 'PROD' : 'LOCAL'}): created=${created}, updated=${updated}`)

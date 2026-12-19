@@ -73,12 +73,16 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
-    return [
-      {
-        source: '/:key([a-f0-9]{16,64})\\.txt',
-        destination: '/api/indexnow-key?key=:key',
-      },
-    ]
+    return {
+      beforeFiles: [
+        {
+          source: '/:key([a-f0-9]{16,64}).txt',
+          destination: '/api/indexnow-key?key=:key',
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    }
   },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {

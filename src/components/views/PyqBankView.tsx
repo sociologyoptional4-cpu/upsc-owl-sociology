@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import type { PyqBankData, PyqItem } from '@/lib/data/types'
+import { pyqSlug } from '@/lib/data/pyq-slug'
 import { getServerSideURL } from '@/lib/url'
 
 import { Breadcrumbs, JsonLd } from '../ui/Breadcrumbs'
@@ -18,6 +19,7 @@ function buildPyqHref(base: { paper?: string; year?: number; topic?: string; pag
 }
 
 export function PyqQuestionCard({ item }: { item: PyqItem }) {
+  const href = `/pyq/q/${pyqSlug(item)}`
   return (
     <article className="rounded-card border-2 border-ink bg-paper-raised p-5 shadow-paper transition-colors hover:border-saffron-deep">
       <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -30,14 +32,19 @@ export function PyqQuestionCard({ item }: { item: PyqItem }) {
         <span className="font-mono text-[11px] text-ink-mute">{item.qno}</span>
       </div>
       <h2 className="mt-3 font-display text-base font-bold leading-snug text-ink md:text-lg">
-        {item.question}
+        <Link href={href} className="hover:text-saffron-deep hover:underline">
+          {item.question}
+        </Link>
       </h2>
-      {(item.topics.length > 0 || item.thinkers.length > 0) ? (
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {item.topics.map((t) => <TopicChipLink key={t.href} topic={t} />)}
           {item.thinkers.map((t) => <ThinkerChipLink key={t.href} thinker={t} />)}
         </div>
-      ) : null}
+        <Link href={href} className="shrink-0 text-xs font-extrabold text-saffron-deep hover:underline">
+          Answer Framework →
+        </Link>
+      </div>
     </article>
   )
 }

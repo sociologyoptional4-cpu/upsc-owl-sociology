@@ -24,6 +24,7 @@ const RESERVED_TOP_LEVEL = new Set([
   'thinkers',
   'concepts',
   'pyq',
+  'downloads',
   'practice',
   'search',
   'digest',

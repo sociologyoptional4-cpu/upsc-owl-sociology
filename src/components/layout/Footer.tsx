@@ -12,6 +12,7 @@ const COLUMNS = [
       { label: 'Current Affairs', href: '/current-affairs' },
       { label: 'Syllabus Mapped / Full Notes', href: '/syllabus' },
       { label: 'PYQ Bank (Paper 1 & 2)', href: '/pyq' },
+      { label: 'Free PDF Downloads', href: '/downloads' },
       { label: 'Thinkers', href: '/thinkers' },
       { label: 'Glossary (A-Z)', href: '/glossary' },
       { label: 'Search', href: '/search' },

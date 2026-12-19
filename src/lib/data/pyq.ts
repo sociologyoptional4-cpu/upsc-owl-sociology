@@ -5,7 +5,11 @@ import type { Where } from 'payload'
 import { getPayloadClient } from '@/lib/queries'
 import { getSyllabusTree } from './syllabus'
 import type { PaperCode, PyqBankData, PyqItem, TopicChip, ThinkerChip } from './types'
+import { isChapterLocked } from '@/lib/billing/plans'
 import { parsePyqParams, type PyqParams } from './pyq-params'
+import { parsePyqSlugPrefix, pyqSlug } from './pyq-slug'
+
+export { pyqSlug }
 
 type PopTopic = Topic & { unit?: number | (Unit & { paper?: number | Paper }) }
 const docs = <T extends { id: number }>(values: (number | T)[] | null | undefined): T[] =>
@@ -180,4 +184,95 @@ export const getPyqUnitStaticParams = cache(async (): Promise<{ paper: string; u
     { paper: paper.slug, unit: [] },
     ...paper.units.map((unit) => ({ paper: paper.slug, unit: [unit.slug] })),
   ])
+})
+
+export type PyqDetailTopic = TopicChip & {
+  unitTitle: string
+  unitNumber: number
+  unitPyqHref: string
+  isLocked: boolean
+}
+
+export type PyqDetailData = PyqItem & {
+  slug: string
+  linkedTopics: PyqDetailTopic[]
+  relatedPyqs: (PyqItem & { slug: string })[]
+}
+
+/** Loads one published PYQ by deterministic slug plus syllabus lock status and related questions. */
+export const getPyqBySlug = cache(async (slug: string): Promise<PyqDetailData | null> => {
+  if (!slug || slug.length > 100 || !/^[a-z0-9-]+$/.test(slug)) return null
+  const prefix = parsePyqSlugPrefix(slug)
+  if (!prefix) return null
+  const payload = await getPayloadClient()
+  const candidates = await payload.find({
+    collection: 'pyqs',
+    where: { and: [{ _status: { equals: 'published' } }, { year: { equals: prefix.year } }, { paper: { equals: prefix.paper } }] },
+    limit: 120,
+    depth: 3,
+    overrideAccess: false,
+    draft: false,
+  })
+  const matchedDoc = candidates.docs.find((doc) => pyqSlug({ year: doc.year, paper: doc.paper, qno: doc.qno, question: doc.question }) === slug)
+  if (!matchedDoc) return null
+
+  const item = mapItem(matchedDoc as Pyq & { topics?: (number | PopTopic)[]; thinkers?: (number | Thinker)[] })
+  const linkedTopics: PyqDetailTopic[] = docs((matchedDoc as Pyq & { topics?: (number | PopTopic)[] }).topics).flatMap((topic) => {
+    const unit = typeof topic.unit === 'object' ? topic.unit : null
+    const paper = unit && typeof unit.paper === 'object' ? unit.paper : null
+    if (!unit?.slug || !topic.slug || (paper?.code !== 'P1' && paper?.code !== 'P2')) return []
+    return [{
+      title: topic.title,
+      slug: topic.slug,
+      paper: paper.code as PaperCode,
+      href: `/syllabus/${paper.slug}/${unit.slug}/${topic.slug}`,
+      unitTitle: unit.title,
+      unitNumber: unit.number,
+      unitPyqHref: `/pyq/${paper.slug}/${unit.slug}`,
+      isLocked: isChapterLocked(paper.code as PaperCode, unit.number),
+    }]
+  })
+
+  const primarySlug = linkedTopics[0]?.slug
+  let relatedPyqs: (PyqItem & { slug: string })[] = []
+  if (primarySlug) {
+    const related = await payload.find({
+      collection: 'pyqs',
+      where: { and: [{ _status: { equals: 'published' } }, { 'topics.slug': { equals: primarySlug } }, { id: { not_equals: item.id } }] },
+      limit: 5,
+      sort: '-year,qno',
+      depth: 3,
+      overrideAccess: false,
+      draft: false,
+    })
+    relatedPyqs = related.docs.map((doc) => {
+      const mapped = mapItem(doc as Pyq & { topics?: (number | PopTopic)[]; thinkers?: (number | Thinker)[] })
+      return { ...mapped, slug: pyqSlug(mapped) }
+    })
+  }
+
+  return { ...item, slug, linkedTopics, relatedPyqs }
+})
+
+/** Lightweight sitemap entry list for all published individual PYQ pages. */
+export const getAllPyqSitemapEntries = cache(async (): Promise<{ slug: string; year: number }[]> => {
+  const payload = await getPayloadClient()
+  const res = await payload.find({
+    collection: 'pyqs',
+    where: { _status: { equals: 'published' } },
+    limit: 1500,
+    depth: 0,
+    select: { year: true, paper: true, qno: true, question: true },
+    overrideAccess: false,
+    draft: false,
+  })
+  const seen = new Set<string>()
+  const out: { slug: string; year: number }[] = []
+  for (const doc of res.docs) {
+    const slug = pyqSlug({ year: doc.year, paper: doc.paper, qno: doc.qno, question: doc.question })
+    if (seen.has(slug)) continue
+    seen.add(slug)
+    out.push({ slug, year: doc.year })
+  }
+  return out
 })

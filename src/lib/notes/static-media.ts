@@ -75,6 +75,10 @@ export function resolveStaticMediaUrl(filename?: string | null): string | null {
   if (!filename) return null
   if (INFOGRAPHIC_FILES.has(filename)) return `/assets/infographics/${filename}`
   if (THINKER_PORTRAIT_FILES.has(filename)) return `/assets/thinkers/${filename}`
-  if (BLOG_ASSET_FILES.has(filename) || /^seo-[a-z0-9-]+\.webp$/.test(filename)) return `/assets/blog/${filename}`
+  if (BLOG_ASSET_FILES.has(filename)) return `/assets/blog/${filename}`
+  if (/^seo-[a-z0-9-]+\.webp$/.test(filename)) {
+    const normalized = filename.replace(/-\d+\.webp$/, '.webp')
+    return `/assets/blog/${normalized}`
+  }
   return null
 }
