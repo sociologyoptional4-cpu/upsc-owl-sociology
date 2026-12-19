@@ -9,7 +9,16 @@ export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getPublishedPageByPath('home')
-  return page?.seo?.description ? { description: page.seo.description } : {}
+  const title = 'UPSC Sociology Optional Notes, PYQs & Current Affairs'
+  const description =
+    page?.seo?.description ||
+    'Complete UPSC Sociology Optional Paper 1 & Paper 2 notes, 597 topic-wise PYQs, classical & Indian thinkers, and daily current affairs in English & Hinglish.'
+  return {
+    title,
+    description,
+    alternates: { canonical: '/' },
+    openGraph: { title, description, url: '/', type: 'website' },
+  }
 }
 
 /** Homepage = the CMS page with slug "home". Until it exists, a designed placeholder shows. */

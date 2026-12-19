@@ -13,7 +13,12 @@ export type ContentGuardProps = {
 const BLOCKED_CTRL_KEYS = new Set(['c', 'x', 'u', 's', 'p', 'a'])
 const BLOCKED_CTRL_CODES = new Set(['KeyC', 'KeyX', 'KeyU', 'KeyS', 'KeyP', 'KeyA'])
 const DEVTOOLS_SHIFT_CODES = new Set(['KeyI', 'KeyJ', 'KeyC', 'KeyK'])
-const WATERMARK_TILE_COUNT = 24
+
+function buildWatermarkBgUrl(label: string): string {
+  const safe = label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="380" height="200"><text x="12" y="100" transform="rotate(-24 190 100)" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#171717" fill-opacity="0.06">${safe}</text></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -186,16 +191,12 @@ export function ContentGuard({ canonicalPath, readerLabel, className, children }
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 z-20 overflow-hidden opacity-[0.045]"
-        >
-          <div className="grid grid-cols-2 gap-16 sm:grid-cols-3 -rotate-[24deg] scale-125 py-12">
-            {Array.from({ length: WATERMARK_TILE_COUNT }, (_, idx) => (
-              <span key={idx} className="whitespace-nowrap font-display text-xs font-extrabold tracking-wide text-ink">
-                {watermarkText}
-              </span>
-            ))}
-          </div>
-        </div>
+          className="pointer-events-none select-none absolute inset-0 z-20 overflow-hidden"
+          style={{
+            backgroundImage: sessionStamp ? buildWatermarkBgUrl(watermarkText) : undefined,
+            backgroundRepeat: 'repeat',
+          }}
+        />
         <div className="relative z-10">{children}</div>
       </div>
 

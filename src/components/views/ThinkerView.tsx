@@ -7,16 +7,31 @@ import { ContentGuard } from '../ContentGuard'
 import { Reveal } from '../motion/Reveal'
 import { Portrait } from '../thinkers/Portrait'
 import { getPortraitAsset } from '../thinkers/portrait-assets'
-import { Breadcrumbs } from '../ui/Breadcrumbs'
+import { Breadcrumbs, JsonLd } from '../ui/Breadcrumbs'
 import { TopicChipLink } from '../ui/Chips'
+import { getServerSideURL } from '@/lib/url'
 
 const IDEA_TINTS = ['bg-pastel-lavender', 'bg-pastel-yellow', 'bg-pastel-mint', 'bg-pastel-pink']
 
 export function ThinkerView({ data }: { data: ThinkerDetail }) {
   const credit = getPortraitAsset(data.slug)?.attribution
+  const base = getServerSideURL()
+  const personSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: data.name,
+    url: `${base}${data.href}`,
+    ...(data.portrait ? { image: new URL(data.portrait.url, base).toString() } : {}),
+    description:
+      data.keyIdeas.length > 0
+        ? `${data.name}${data.era ? ` (${data.era})` : ''} — key ideas: ${data.keyIdeas.join(', ')}. UPSC Sociology Optional thinker notes & PYQs.`
+        : `${data.name} — UPSC Sociology Optional thinker notes & PYQs.`,
+    knowsAbout: ['Sociology', 'UPSC Sociology Optional', ...data.keyIdeas],
+  }
   return (
     <ContentGuard canonicalPath={data.href}>
     <div className="mx-auto max-w-7xl px-5 pt-10 md:px-8 md:pt-16">
+      <JsonLd data={personSchema} />
       <Breadcrumbs items={[{ label: 'Thinkers', href: '/thinkers' }, { label: data.name, href: data.href }]} />
 
       <header className="relative mt-24 grid items-end gap-10 rounded-sheet border-2 border-ink bg-paper-raised px-7 shadow-float md:mt-32 md:grid-cols-[0.8fr_1.2fr] md:px-12">

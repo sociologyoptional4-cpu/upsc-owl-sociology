@@ -113,11 +113,49 @@ export function TopicView({ data, isPaywalled = false }: { data: TopicDetail; is
     data.notebookContentHinglish || data.mindMapHinglish || pyqsHi.length > 0 || data.summaryHinglish,
   )
 
+  const previewNode =
+    isPaywalled && (data.previewExcerpt || (data.toc?.length ?? 0) > 0 || (data.previewPyqPrompts?.length ?? 0) > 0) ? (
+      <div className="rounded-card border-2 border-ink bg-paper-raised p-6 shadow-paper">
+        <p className="inline-flex rounded-chip border border-ink bg-pastel-mint px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
+          Free Chapter Preview
+        </p>
+        {data.previewExcerpt ? (
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft md:text-base">{data.previewExcerpt}</p>
+        ) : null}
+        {(data.toc?.length ?? 0) > 0 ? (
+          <div className="mt-4 border-t border-rule pt-4">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-ink">What You&apos;ll Master in Full Notes</p>
+            <ul className="mt-2 grid gap-1.5 text-xs text-ink-soft sm:grid-cols-2">
+              {data.toc!.slice(0, 8).map((item) => (
+                <li key={item.id} className="flex items-start gap-1.5">
+                  <span aria-hidden className="text-saffron-deep">•</span>
+                  <span>{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {(data.previewPyqPrompts?.length ?? 0) > 0 ? (
+          <div className="mt-4 border-t border-rule pt-4">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-ink">Sample UPSC Mains Questions Covered</p>
+            <ul className="mt-2 space-y-1.5 text-xs text-ink-soft">
+              {data.previewPyqPrompts!.map((q, idx) => (
+                <li key={idx}>
+                  <span className="font-bold text-ink">[{q.year} · {q.marks}M]</span> {q.question}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    ) : null
+
   return (
     <>
       <JsonLd data={syllabusTopicJsonLd(data, isPaywalled)} />
       <BilingualTopicShell
         isPaywalled={isPaywalled}
+        previewNode={previewNode}
         paperCode={data.paper}
         paperLabel={tone.label}
         title={data.title}

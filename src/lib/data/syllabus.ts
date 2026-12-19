@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { draftMode } from 'next/headers'
 import { z } from 'zod'
 import type { Media, Paper, Topic, Unit } from '@/payload-types'
-import { extractToc } from '@/lib/blog/text'
+import { extractToc, lexicalToPlain, type LexRoot } from '@/lib/blog/text'
 import { getPayloadClient } from '@/lib/queries'
 import { isChapterLocked } from '@/lib/billing/plans'
 import {
@@ -268,6 +268,19 @@ export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, 
   const pyqsEn = parsePyqAnswers(topic.pyqAnswers)
   const pyqsHi = parsePyqAnswers(topic.pyqAnswersHinglish)
   const pyqTotalCount = Math.max(pyqsEn.length, pyqsHi.length)
+  const previewExcerpt = shouldStrip && topic.notebookContent
+    ? lexicalToPlain(topic.notebookContent as LexRoot, { skipHeadings: true })
+        .replace(/\{\{[^|]+\|([^}]+)\}\}/g, '$1')
+        .replace(/\[\[thinker:([^\]]+)\]\]/g, '$1')
+        .replace(/==(.+?)==/g, '$1')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 190)
+        .join(' ')
+    : null
+  const previewPyqPrompts = shouldStrip
+    ? pyqsEn.slice(0, 3).map((q) => ({ year: q.year, marks: q.marks, question: q.question }))
+    : []
 
   const topicChip: TopicChip = { title: topic.title, slug: topic.slug ?? '', href: urls.topic(paperSlug, unitSlug, topic.slug ?? ''), paper }
   const crumbs = [{ label: 'Syllabus', href: '/syllabus' }, { label: topic.unit.paper.title, href: urls.paper(paperSlug) }, { label: topic.unit.title, href: urls.unit(paperSlug, unitSlug) }, { label: topic.title, href: topicChip.href }]
@@ -279,6 +292,8 @@ export const getTopicDetail = cache(async (paperSlug: string, unitSlug: string, 
     unitNumber,
     isLocked,
     pyqTotalCount,
+    previewExcerpt: previewExcerpt ? `${previewExcerpt}...` : null,
+    previewPyqPrompts,
     summary: topic.summary ?? null,
     summaryHinglish: topic.summaryHinglish ?? null,
     paper,

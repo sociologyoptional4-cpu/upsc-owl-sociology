@@ -17,7 +17,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   if (!slugParamSchema.safeParse(slug).success) return {}
   const data = await getPostsByTag(slug, 1)
-  return data ? { title: `${data.title} — Blog`, description: data.description ?? `Posts tagged ${data.title}.`, alternates: { canonical: `/blog/tag/${slug}` } } : {}
+  return data
+    ? {
+        title: `${data.title} — Blog`,
+        description: data.description ?? `UPSC Sociology Optional articles tagged ${data.title}.`,
+        alternates: { canonical: `/blog/tag/${slug}` },
+        robots: { index: false, follow: true },
+      }
+    : {}
 }
 
 export default async function BlogTagPage({ params, searchParams }: Props) {

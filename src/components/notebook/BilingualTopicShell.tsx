@@ -33,6 +33,7 @@ export type BilingualTopicShellProps = {
   pyqCount: number
   pyqsEnNode: React.ReactNode
   pyqsHiNode: React.ReactNode | null
+  previewNode?: React.ReactNode | null
   caCount: number
   caNode: React.ReactNode
   blogsCount: number
@@ -161,7 +162,8 @@ function TopicMainColumn({
   return (
     <div className="min-w-0">
       {props.isPaywalled ? (
-        <section id="notes" aria-label="Pro Pass Required" className="scroll-mt-32">
+        <section id="notes" aria-label="Chapter Preview and Pro Pass" className="scroll-mt-32 space-y-6">
+          {props.previewNode}
           <PaywallGate
             mode="chapter"
             chapterTitle={props.title}

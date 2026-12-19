@@ -36,10 +36,10 @@ export function HomeHero({ data }: { data: HomeData }) {
             </span>
           </div>
           <h1 id="hero-heading" className="text-[length:var(--text-hero)] font-extrabold">
-            Society ko samjho, <span className="text-saffron-deep">roz ki khabron</span> se!!
+            UPSC Sociology Optional — <span className="text-saffron-deep">Notes, PYQs</span> &amp; roz ki khabrein
           </h1>
           <p className="mt-7 max-w-[46ch] text-[length:var(--text-lg)] text-ink-soft">
-            UPSC Sociology Optional ke notes, thinkers aur current affairs. Har subah nayi khabrein apne aap syllabus topic se jud jaati hain.
+            Paper 1 &amp; Paper 2 ke complete syllabus notes, 597 mapped PYQs, thinkers (Marx, Weber, Durkheim, Srinivas, Ambedkar) aur daily current affairs — English aur Hinglish dono mein.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link

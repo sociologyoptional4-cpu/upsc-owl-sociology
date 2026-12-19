@@ -24,11 +24,18 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const page = await getPublishedPageByPath(toPath(slug))
+  const slugPath = toPath(slug)
+  const page = await getPublishedPageByPath(slugPath)
   if (!page) return {}
+  const title = page.seo?.title || page.title
+  const description =
+    page.seo?.description ||
+    `${page.title} — Complete guide for UPSC Sociology Optional Paper 1 & Paper 2 on UPSC OWL Sociology (sociology4upsc.com).`
   return {
-    title: page.seo?.title || page.title,
-    description: page.seo?.description || undefined,
+    title,
+    description,
+    alternates: { canonical: `/${slugPath}` },
+    openGraph: { title, description, url: `/${slugPath}`, type: 'article' },
   }
 }
 
