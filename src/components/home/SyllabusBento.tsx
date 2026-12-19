@@ -30,7 +30,7 @@ export function SyllabusBento({ papers }: { papers: SyllabusPaper[] }) {
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
                 <p className={`text-xs font-semibold uppercase tracking-[0.25em] ${tone.text}`}>{tone.label}</p>
                 <span className="rounded-chip border border-ink/40 bg-pastel-yellow px-2.5 py-0.5 text-[11px] font-bold text-ink">
-                  {paper.code === 'P1' ? 'Units 1–5 Free' : 'Pro Unlock'}
+                  {paper.code === 'P1' ? 'Units 1–5 Free' : 'Unit 1 Free · Rest Pro'}
                 </span>
               </div>
               <h3 className="relative z-10 mt-2 max-w-full break-words text-[length:var(--text-h3)]">

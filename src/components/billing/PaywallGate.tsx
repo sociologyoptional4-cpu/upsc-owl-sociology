@@ -280,7 +280,7 @@ export function PaywallGate({ mode = 'chapter', chapterTitle, paperLabel, tocCou
             Unlock &ldquo;{chapterTitle}&rdquo; &amp; Complete Sociology Syllabus
           </h2>
           <p className="mt-2 text-sm text-ink-soft">
-            {paperLabel ? `${paperLabel} · ` : ''}Paper 1 Units 1–5 free hain. Unit 5 ke baad ke saare chapters Pro Pass mein aate hain — ek baar unlock karne par poora saal sab kuch khul jayega.
+            {paperLabel ? `${paperLabel} · ` : ''}Paper 1 Units 1–5 aur Paper 2 Unit 1 free hain. Baaki saare chapters Pro Pass mein aate hain — ek baar unlock karne par poora saal sab kuch khul jayega.
           </p>
           {tocCount > 0 || pyqCount > 0 ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
@@ -296,7 +296,7 @@ export function PaywallGate({ mode = 'chapter', chapterTitle, paperLabel, tocCou
             UPSC Sociology Optional — 1 Year Pro Pass
           </h2>
           <p className="mt-2 text-sm text-ink-soft">
-            Paper 1 (Units 1–5) sabke liye free hai. Units 6–10 + complete Paper 2, bilingual notebook notes, chapter mind maps aur 597 solved PYQs ke liye Pro Pass lein.
+            Paper 1 (Units 1–5) &amp; Paper 2 (Unit 1) sabke liye free hain. Remaining chapters, bilingual notebook notes, chapter mind maps aur 597 solved PYQs ke liye Pro Pass lein.
           </p>
         </div>
       )}

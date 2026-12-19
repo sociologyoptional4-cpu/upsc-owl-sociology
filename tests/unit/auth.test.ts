@@ -17,7 +17,8 @@ describe('student password hashing', () => {
     expect(h1).not.toBe(h2)
     expect(verifyPassword('sociology123', h1)).toBe(true)
     expect(verifyPassword('wrongpass', h1)).toBe(false)
-    expect(verifyPassword('sociology123', `${h1.slice(0, -1)}0`)).toBe(false)
+    const tampered = `${h1.slice(0, -1)}${h1.endsWith('0') ? '1' : '0'}`
+    expect(verifyPassword('sociology123', tampered)).toBe(false)
   })
 })
 

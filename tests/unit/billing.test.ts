@@ -10,7 +10,7 @@ vi.mock('@/lib/env', () => ({
   },
 }))
 
-import { FREE_PAPER1_MAX_UNIT, PRO_ANNUAL_PLAN, isChapterLocked } from '@/lib/billing/plans'
+import { FREE_PAPER1_MAX_UNIT, FREE_PAPER2_MAX_UNIT, PRO_ANNUAL_PLAN, isChapterLocked } from '@/lib/billing/plans'
 import { detectQrBounds } from '@/lib/billing/qr-crop'
 import { verifyRazorpayPaymentSignature, verifyRazorpayWebhookSignature } from '@/lib/billing/razorpay'
 import { generateAccessCode, normalizeEmail, normalizePhone, signProToken, verifyProToken } from '@/lib/billing/token'
@@ -26,8 +26,10 @@ describe('billing plans & unit lock rules', () => {
     }
   })
 
-  it('locks all Paper 2 units including Units 1-5', () => {
-    for (let u = 1; u <= 15; u += 1) {
+  it('unlocks Paper 2 Unit 1 for SEO & free sampling and locks Paper 2 Units 2-15', () => {
+    expect(FREE_PAPER2_MAX_UNIT).toBe(1)
+    expect(isChapterLocked('P2', 1)).toBe(false)
+    for (let u = 2; u <= 15; u += 1) {
       expect(isChapterLocked('P2', u)).toBe(true)
     }
   })
